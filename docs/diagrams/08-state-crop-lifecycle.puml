@@ -1,0 +1,93 @@
+@startuml Smart_Agriculture_State_Crop
+!theme plain
+skinparam backgroundColor #F1F8E9
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+
+title State Diagram — Crop Lifecycle Stages\n(CropAllocation + CropLifecycleRecord)
+
+skinparam state {
+    BackgroundColor #E8F5E9
+    BorderColor #2E7D32
+    FontColor #1B5E20
+    ArrowColor #2E7D32
+    StartColor #1B5E20
+    EndColor #1B5E20
+}
+
+[*] --> Planned : Farmer creates\nCropAllocation\n[status=PLANNED]
+
+Planned --> Active : Farmer confirms sowing\n/ sowing_date set\n[status=ACTIVE]
+
+Planned --> Abandoned : Farmer cancels before\nsowing [reason required]
+
+state Active {
+    [*] --> LandPreparation
+
+    LandPreparation : entry / Record start_date\nentry / Create LifecycleRecord(LAND_PREPARATION)
+    LandPreparation : do / Schedule ploughing activities
+    LandPreparation : exit / Mark stage COMPLETED
+
+    LandPreparation --> Sowing : Farmer advances stage\n[stage=SOWING]
+
+    Sowing : entry / Record sowing_date on allocation
+    Sowing : do / Log seed resource usage
+    Sowing : exit / Mark LAND_PREPARATION record complete
+
+    Sowing --> Germination : [stage=GERMINATION]
+
+    Germination : do / Monitor germination rate
+    Germination : do / Add health notes if issues found
+
+    Germination --> VegetativeGrowth : Germination\nconfirmed ✓
+
+    VegetativeGrowth : do / Execute irrigation schedules
+    VegetativeGrowth : do / Execute fertilizer schedules
+    VegetativeGrowth : do / Monitor crop health
+
+    VegetativeGrowth --> Flowering : [stage=FLOWERING]
+
+    Flowering : do / Monitor flowering health
+    Flowering : do / Apply pesticide if pests detected
+
+    Flowering --> Fruiting : [stage=FRUITING]
+
+    Fruiting : do / Monitor fruit development
+    Fruiting : do / Continue irrigation
+
+    Fruiting --> Maturity : [stage=MATURITY]
+
+    Maturity : do / Assess harvest readiness
+    Maturity : do / Plan harvest activities
+
+    Maturity --> Harvesting : Crop ready\n[stage=HARVESTING]
+
+    Harvesting : entry / Create HARVESTING activity
+    Harvesting : do / Record HarvestRecord (quantity, grade)
+    Harvesting : exit / Set actual_harvest_date
+}
+
+Active --> Completed : Harvest recorded\n[status=COMPLETED\nactual_harvest_date set]
+
+Active --> Failed : Crop failed due\nto disease/disaster
+
+Completed --> [*]
+Failed --> [*]
+Abandoned --> [*]
+
+note right of Completed
+  HarvestRecord created with:
+  - quantity_kg
+  - quality_grade
+  - storage_location
+  Dashboard metrics recalculated
+end note
+
+note right of LandPreparation
+  Each stage transition creates
+  a new CropLifecycleRecord row
+  and closes the previous one.
+  History is immutable.
+end note
+
+@enduml

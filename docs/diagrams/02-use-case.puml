@@ -1,0 +1,170 @@
+@startuml Smart_Agriculture_Use_Case_Diagram
+!theme plain
+skinparam backgroundColor #FAFAFA
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title Smart Agriculture System — Use Case Diagram\n(All User Roles)
+
+left to right direction
+
+skinparam usecase {
+    BackgroundColor #E8F5E9
+    BorderColor #2E7D32
+    FontColor #1B5E20
+    ArrowColor #2E7D32
+}
+skinparam actor {
+    BorderColor #1565C0
+    FontColor #1565C0
+}
+
+actor "Farmer" as farmer
+actor "Farm Worker" as worker
+actor "Administrator" as admin
+
+farmer -|> worker : <<extends>>
+
+rectangle "Authentication System" as AUTH {
+    usecase "Register Account" as UC_REG
+    usecase "Login" as UC_LOGIN
+    usecase "View Profile" as UC_PROFILE
+    usecase "Change Password" as UC_PASSWD
+}
+
+rectangle "Farm Management" as FARM {
+    usecase "Create Farm" as UC_CF
+    usecase "View Farm List" as UC_VF
+    usecase "Edit Farm Details" as UC_EF
+    usecase "Delete Farm" as UC_DF
+    usecase "Register Field" as UC_RFI
+    usecase "Edit Field Details" as UC_EFI
+    usecase "View Fields" as UC_VFI
+    usecase "Delete Field" as UC_DFI
+}
+
+rectangle "Crop Lifecycle Management" as CROP {
+    usecase "Register Crop Type" as UC_RCT
+    usecase "Allocate Crop to Field" as UC_ACF
+    usecase "View Crop Allocations" as UC_VCA
+    usecase "Update Lifecycle Stage" as UC_ULS
+    usecase "Add Crop Health Note" as UC_CHN
+    usecase "Schedule Irrigation" as UC_SI
+    usecase "Schedule Fertilizer" as UC_SF
+    usecase "Mark Schedule Complete" as UC_MSC
+    usecase "Record Harvest" as UC_RH
+    usecase "View Harvest Reports" as UC_VHR
+}
+
+rectangle "Farm Operations" as OPS {
+    usecase "Create Farm Activity" as UC_CFA
+    usecase "View Activities" as UC_VA
+    usecase "Update Activity Status" as UC_UAS
+    usecase "Assign Task to Worker" as UC_ATW
+    usecase "View Assigned Tasks" as UC_VAT
+    usecase "Update Task Progress" as UC_UTP
+    usecase "Log Labour Hours" as UC_LLH
+    usecase "Register Equipment" as UC_RE
+    usecase "Log Resource Usage" as UC_LRU
+}
+
+rectangle "Dashboard & Reports" as DASH {
+    usecase "View Farmer Dashboard" as UC_VFD
+    usecase "View Crop Progress Charts" as UC_VCP
+    usecase "View Resource Reports" as UC_VRR
+    usecase "View Activity Reports" as UC_VAR
+    usecase "View Worker Dashboard" as UC_VWD
+}
+
+rectangle "Notifications" as NOTIF {
+    usecase "View Notifications" as UC_VN
+    usecase "Mark Notification Read" as UC_MNR
+}
+
+rectangle "Administration" as ADMIN {
+    usecase "View All Users" as UC_VAU
+    usecase "Activate / Deactivate User" as UC_ADU
+    usecase "View System Dashboard" as UC_VSD
+    usecase "View All Farms (Read)" as UC_VAF
+    usecase "Delete User" as UC_DU
+}
+
+' Authentication — all actors
+farmer --> UC_REG
+farmer --> UC_LOGIN
+farmer --> UC_PROFILE
+farmer --> UC_PASSWD
+worker --> UC_LOGIN
+worker --> UC_PROFILE
+admin --> UC_LOGIN
+admin --> UC_PROFILE
+
+' Farm Management — Farmer only
+farmer --> UC_CF
+farmer --> UC_VF
+farmer --> UC_EF
+farmer --> UC_DF
+farmer --> UC_RFI
+farmer --> UC_EFI
+farmer --> UC_VFI
+farmer --> UC_DFI
+
+' Crop Lifecycle — Farmer only
+farmer --> UC_RCT
+farmer --> UC_ACF
+farmer --> UC_VCA
+farmer --> UC_ULS
+farmer --> UC_CHN
+farmer --> UC_SI
+farmer --> UC_SF
+farmer --> UC_MSC
+farmer --> UC_RH
+farmer --> UC_VHR
+
+' Farm Operations — Farmer
+farmer --> UC_CFA
+farmer --> UC_VA
+farmer --> UC_UAS
+farmer --> UC_ATW
+farmer --> UC_LLH
+farmer --> UC_RE
+farmer --> UC_LRU
+
+' Task operations — Worker
+worker --> UC_VAT
+worker --> UC_UTP
+
+' Dashboard — Farmer and Admin
+farmer --> UC_VFD
+farmer --> UC_VCP
+farmer --> UC_VRR
+farmer --> UC_VAR
+
+' Worker dashboard
+worker --> UC_VWD
+
+' Notifications — Farmer and Worker
+farmer --> UC_VN
+farmer --> UC_MNR
+worker --> UC_VN
+worker --> UC_MNR
+
+' Admin only
+admin --> UC_VAU
+admin --> UC_ADU
+admin --> UC_VSD
+admin --> UC_VAF
+admin --> UC_DU
+
+' Include relationships
+UC_VFD ..> UC_VCP : <<include>>
+UC_ULS ..> UC_ACF : <<include>>
+UC_RH ..> UC_VCA : <<include>>
+UC_ATW ..> UC_CFA : <<include>>
+UC_UTP ..> UC_VAT : <<include>>
+
+' Extend relationships
+UC_MSC ..> UC_SI : <<extend>>
+UC_MSC ..> UC_SF : <<extend>>
+
+@enduml

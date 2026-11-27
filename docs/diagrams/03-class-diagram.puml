@@ -1,0 +1,485 @@
+@startuml Smart_Agriculture_Class_Diagram
+!theme plain
+skinparam backgroundColor #FAFAFA
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 10
+skinparam classAttributeIconSize 0
+
+title Smart Agriculture System — Class Diagram\n(Domain Model with OOP Relationships)
+
+skinparam class {
+    BackgroundColor #E8F5E9
+    BorderColor #2E7D32
+    HeaderBackgroundColor #2E7D32
+    HeaderFontColor #FFFFFF
+    FontColor #1B5E20
+    ArrowColor #1565C0
+}
+
+' ============================================================
+' ENUMERATIONS
+' ============================================================
+enum UserRole {
+    FARMER
+    FARM_WORKER
+    ADMIN
+}
+
+enum CropLifecycleStage {
+    LAND_PREPARATION
+    SOWING
+    GERMINATION
+    VEGETATIVE_GROWTH
+    FLOWERING
+    FRUITING
+    MATURITY
+    HARVESTING
+}
+
+enum AllocationStatus {
+    PLANNED
+    ACTIVE
+    COMPLETED
+    FAILED
+    ABANDONED
+}
+
+enum ActivityType {
+    IRRIGATION
+    FERTILIZATION
+    PESTICIDE_APPLICATION
+    PLOUGHING
+    WEEDING
+    HARVESTING
+    EQUIPMENT_MAINTENANCE
+    INSPECTION
+    OTHER
+}
+
+enum ActivityStatus {
+    PENDING
+    IN_PROGRESS
+    COMPLETED
+    OVERDUE
+    CANCELLED
+}
+
+enum TaskStatus {
+    ASSIGNED
+    IN_PROGRESS
+    COMPLETED
+    REJECTED
+}
+
+enum ScheduleStatus {
+    PENDING
+    COMPLETED
+    MISSED
+    RESCHEDULED
+}
+
+enum ResourceType {
+    WATER
+    FERTILIZER
+    PESTICIDE
+    FUEL
+    SEED
+    LABOUR
+    OTHER
+}
+
+enum NotificationType {
+    IRRIGATION_DUE
+    FERTILIZER_DUE
+    TASK_ASSIGNED
+    ACTIVITY_OVERDUE
+    HARVEST_DUE
+    SYSTEM
+}
+
+enum QualityGrade {
+    GRADE_A
+    GRADE_B
+    GRADE_C
+    POOR
+}
+
+enum EquipmentCondition {
+    EXCELLENT
+    GOOD
+    FAIR
+    NEEDS_REPAIR
+    OUT_OF_SERVICE
+}
+
+' ============================================================
+' BASE ENTITY (Inheritance / Abstract)
+' ============================================================
+abstract class BaseEntity {
+    # id : Long
+    # createdAt : LocalDateTime
+    # updatedAt : LocalDateTime
+    --
+    + getId() : Long
+    + getCreatedAt() : LocalDateTime
+    + getUpdatedAt() : LocalDateTime
+}
+
+' ============================================================
+' USER MANAGEMENT
+' ============================================================
+class User {
+    - fullName : String
+    - email : String
+    - passwordHash : String
+    - phone : String
+    - role : UserRole
+    - isActive : boolean
+    --
+    + getFullName() : String
+    + getEmail() : String
+    + getRole() : UserRole
+    + isActive() : boolean
+    + activate() : void
+    + deactivate() : void
+    + hasRole(role: UserRole) : boolean
+}
+
+' ============================================================
+' FARM MANAGEMENT
+' ============================================================
+class Farm {
+    - name : String
+    - location : String
+    - totalAreaHectares : Double
+    - farmType : String
+    - description : String
+    - establishedDate : LocalDate
+    - owner : User
+    - fields : List<Field>
+    --
+    + getName() : String
+    + getTotalArea() : Double
+    + addField(field: Field) : void
+    + removeField(field: Field) : void
+    + getFieldCount() : int
+    + getActiveAllocationCount() : int
+}
+
+class Field {
+    - fieldName : String
+    - areaHectares : Double
+    - soilType : String
+    - irrigationType : String
+    - gpsLatitude : Double
+    - gpsLongitude : Double
+    - isActive : boolean
+    - farm : Farm
+    - cropAllocations : List<CropAllocation>
+    --
+    + getFieldName() : String
+    + getArea() : Double
+    + getSoilType() : String
+    + getActiveAllocation() : Optional<CropAllocation>
+    + hasActiveAllocation() : boolean
+}
+
+' ============================================================
+' CROP MANAGEMENT
+' ============================================================
+class Crop {
+    - cropName : String
+    - variety : String
+    - category : String
+    - typicalGrowthDurationDays : int
+    - description : String
+    - imageUrl : String
+    --
+    + getCropName() : String
+    + getCategory() : String
+    + getGrowthDuration() : int
+}
+
+class CropAllocation {
+    - field : Field
+    - crop : Crop
+    - allocatedDate : LocalDate
+    - sowingDate : LocalDate
+    - expectedHarvestDate : LocalDate
+    - actualHarvestDate : LocalDate
+    - season : String
+    - status : AllocationStatus
+    - notes : String
+    - lifecycleRecords : List<CropLifecycleRecord>
+    - irrigationSchedules : List<IrrigationSchedule>
+    - fertilizerSchedules : List<FertilizerSchedule>
+    - harvestRecords : List<HarvestRecord>
+    --
+    + getCurrentStage() : CropLifecycleStage
+    + advanceStage(stage: CropLifecycleStage, date: LocalDate, observation: String) : CropLifecycleRecord
+    + getStageHistory() : List<CropLifecycleRecord>
+    + calculateDaysInField() : int
+    + isHarvestDue() : boolean
+    + complete() : void
+    + abandon(reason: String) : void
+}
+
+class CropLifecycleRecord {
+    - cropAllocation : CropAllocation
+    - stage : CropLifecycleStage
+    - startDate : LocalDate
+    - expectedEndDate : LocalDate
+    - actualEndDate : LocalDate
+    - observations : String
+    - isCompleted : boolean
+    --
+    + getStage() : CropLifecycleStage
+    + getObservations() : String
+    + complete(endDate: LocalDate) : void
+    + getDurationDays() : int
+}
+
+class IrrigationSchedule {
+    - cropAllocation : CropAllocation
+    - scheduledDate : LocalDate
+    - durationMinutes : int
+    - waterVolumeLitres : Double
+    - irrigationMethod : String
+    - status : ScheduleStatus
+    - completedDate : LocalDate
+    - notes : String
+    --
+    + markCompleted(date: LocalDate) : void
+    + markMissed() : void
+    + isUpcoming() : boolean
+    + isDue() : boolean
+}
+
+class FertilizerSchedule {
+    - cropAllocation : CropAllocation
+    - fertilizerName : String
+    - fertilizerType : String
+    - quantityKg : Double
+    - applicationMethod : String
+    - scheduledDate : LocalDate
+    - status : ScheduleStatus
+    - completedDate : LocalDate
+    - notes : String
+    --
+    + markCompleted(date: LocalDate) : void
+    + markMissed() : void
+    + isUpcoming() : boolean
+}
+
+class HarvestRecord {
+    - cropAllocation : CropAllocation
+    - harvestDate : LocalDate
+    - quantityKg : Double
+    - qualityGrade : QualityGrade
+    - storageLocation : String
+    - marketPricePerKg : Double
+    - notes : String
+    --
+    + getTotalValue() : Double
+    + getQualityGrade() : QualityGrade
+}
+
+' ============================================================
+' FARM OPERATIONS
+' ============================================================
+class FarmActivity {
+    - farm : Farm
+    - field : Field
+    - title : String
+    - description : String
+    - activityType : ActivityType
+    - scheduledDate : LocalDate
+    - completedDate : LocalDate
+    - priority : int
+    - status : ActivityStatus
+    - taskAssignments : List<TaskAssignment>
+    - resourceUsages : List<ResourceUsage>
+    --
+    + getTitle() : String
+    + getActivityType() : ActivityType
+    + getStatus() : ActivityStatus
+    + markInProgress() : void
+    + markCompleted(date: LocalDate) : void
+    + markOverdue() : void
+    + cancel() : void
+    + isOverdue() : boolean
+    + assignWorker(worker: User) : TaskAssignment
+}
+
+class TaskAssignment {
+    - activity : FarmActivity
+    - worker : User
+    - assignedDate : LocalDate
+    - instructions : String
+    - status : TaskStatus
+    - completedDate : LocalDate
+    - workerNotes : String
+    --
+    + getWorker() : User
+    + getStatus() : TaskStatus
+    + accept() : void
+    + startWork() : void
+    + complete(notes: String) : void
+    + reject(reason: String) : void
+}
+
+class LabourRecord {
+    - worker : User
+    - activity : FarmActivity
+    - workDate : LocalDate
+    - hoursWorked : Double
+    - wageRatePerHour : Double
+    - notes : String
+    --
+    + getTotalWage() : Double
+    + getHoursWorked() : Double
+}
+
+class Equipment {
+    - farm : Farm
+    - equipmentName : String
+    - equipmentType : String
+    - modelNumber : String
+    - purchaseDate : LocalDate
+    - condition : EquipmentCondition
+    - isAvailable : boolean
+    - notes : String
+    --
+    + getEquipmentName() : String
+    + getCondition() : EquipmentCondition
+    + markAsInUse() : void
+    + markAsAvailable() : void
+    + updateCondition(condition: EquipmentCondition) : void
+}
+
+class ResourceUsage {
+    - activity : FarmActivity
+    - resourceType : ResourceType
+    - quantity : Double
+    - unit : String
+    - costPerUnit : Double
+    - notes : String
+    --
+    + getTotalCost() : Double
+    + getResourceType() : ResourceType
+    + getQuantity() : Double
+}
+
+class Notification {
+    - user : User
+    - title : String
+    - message : String
+    - type : NotificationType
+    - relatedEntityId : Long
+    - isRead : boolean
+    - readAt : LocalDateTime
+    --
+    + markAsRead() : void
+    + isRead() : boolean
+    + getType() : NotificationType
+}
+
+' ============================================================
+' SERVICE INTERFACES (Abstraction)
+' ============================================================
+interface FarmService {
+    + createFarm(request: FarmRequest, ownerId: Long) : FarmResponse
+    + getFarmsByOwner(ownerId: Long) : List<FarmResponse>
+    + getFarmById(id: Long) : FarmResponse
+    + updateFarm(id: Long, request: FarmRequest) : FarmResponse
+    + deleteFarm(id: Long) : void
+}
+
+interface CropLifecycleService {
+    + allocateCrop(request: AllocationRequest) : AllocationResponse
+    + updateLifecycleStage(allocationId: Long, stage: CropLifecycleStage, obs: String) : LifecycleResponse
+    + getLifecycleHistory(allocationId: Long) : List<LifecycleResponse>
+    + getCurrentStageDistribution(farmerId: Long) : Map<CropLifecycleStage, Long>
+}
+
+interface ActivityService {
+    + createActivity(request: ActivityRequest) : ActivityResponse
+    + assignTask(activityId: Long, workerId: Long, instructions: String) : TaskResponse
+    + updateTaskStatus(taskId: Long, status: TaskStatus, notes: String) : TaskResponse
+    + getOverdueActivities(farmId: Long) : List<ActivityResponse>
+}
+
+interface DashboardService {
+    + getFarmerDashboard(farmerId: Long) : FarmerDashboardDTO
+    + getAdminDashboard() : AdminDashboardDTO
+    + getCropStageDistribution(farmerId: Long) : List<ChartDataPoint>
+    + getTaskStatusDistribution(farmerId: Long) : List<ChartDataPoint>
+    + getResourceConsumptionSummary(farmerId: Long, month: int, year: int) : List<ResourceSummaryDTO>
+}
+
+' ============================================================
+' INHERITANCE
+' ============================================================
+BaseEntity <|-- User
+BaseEntity <|-- Farm
+BaseEntity <|-- Field
+BaseEntity <|-- Crop
+BaseEntity <|-- CropAllocation
+BaseEntity <|-- CropLifecycleRecord
+BaseEntity <|-- IrrigationSchedule
+BaseEntity <|-- FertilizerSchedule
+BaseEntity <|-- HarvestRecord
+BaseEntity <|-- FarmActivity
+BaseEntity <|-- TaskAssignment
+BaseEntity <|-- LabourRecord
+BaseEntity <|-- Equipment
+BaseEntity <|-- ResourceUsage
+BaseEntity <|-- Notification
+
+' ============================================================
+' ASSOCIATIONS
+' ============================================================
+User "1" --> "0..*" Farm : owns >
+User "1" --> "0..*" Notification : receives >
+User "1" --> "0..*" TaskAssignment : assigned to >
+User "1" --> "0..*" LabourRecord : recorded for >
+
+Farm "1" *--> "1..*" Field : contains (composition)
+Farm "1" o--> "0..*" FarmActivity : hosts (aggregation)
+Farm "1" o--> "0..*" Equipment : manages (aggregation)
+
+Field "1" *--> "0..*" CropAllocation : planted in (composition)
+
+Crop "1" --> "0..*" CropAllocation : allocated as >
+
+CropAllocation "1" *--> "0..*" CropLifecycleRecord : tracks (composition)
+CropAllocation "1" *--> "0..*" IrrigationSchedule : scheduled (composition)
+CropAllocation "1" *--> "0..*" FertilizerSchedule : scheduled (composition)
+CropAllocation "1" *--> "0..*" HarvestRecord : produces (composition)
+
+FarmActivity "1" *--> "0..*" TaskAssignment : generates (composition)
+FarmActivity "1" *--> "0..*" ResourceUsage : consumes (composition)
+FarmActivity "1" --> "0..*" LabourRecord : employs >
+
+' Enums
+User --> UserRole
+CropAllocation --> AllocationStatus
+CropLifecycleRecord --> CropLifecycleStage
+FarmActivity --> ActivityType
+FarmActivity --> ActivityStatus
+TaskAssignment --> TaskStatus
+IrrigationSchedule --> ScheduleStatus
+FertilizerSchedule --> ScheduleStatus
+ResourceUsage --> ResourceType
+Notification --> NotificationType
+HarvestRecord --> QualityGrade
+Equipment --> EquipmentCondition
+
+' Service to Entity
+FarmService ..> Farm : <<uses>>
+CropLifecycleService ..> CropAllocation : <<uses>>
+ActivityService ..> FarmActivity : <<uses>>
+DashboardService ..> Farm : <<queries>>
+DashboardService ..> CropAllocation : <<queries>>
+
+@enduml

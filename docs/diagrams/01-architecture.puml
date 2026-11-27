@@ -1,0 +1,150 @@
+@startuml Smart_Agriculture_System_Architecture
+!theme plain
+skinparam backgroundColor #FAFAFA
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+
+title Smart Agriculture Farm Operations and Crop Lifecycle Management System\nSystem Architecture Diagram
+
+skinparam rectangle {
+    BackgroundColor #E8F5E9
+    BorderColor #2E7D32
+    FontColor #1B5E20
+}
+skinparam database {
+    BackgroundColor #FFF3E0
+    BorderColor #E65100
+}
+skinparam component {
+    BackgroundColor #E3F2FD
+    BorderColor #1565C0
+}
+skinparam actor {
+    BackgroundColor #F3E5F5
+    BorderColor #6A1B9A
+}
+
+actor "Farmer" as farmer #E8F5E9
+actor "Farm Worker" as worker #FFF9C4
+actor "Administrator" as admin #FCE4EC
+
+rectangle "Client Layer\n(Browser)" as client {
+    component [React 18 + Vite 5] as react
+    component [Tailwind CSS] as tailwind
+    component [React Router 6\n(Protected Routes)] as router
+    component [Axios HTTP Client\n(JWT Interceptor)] as axios
+    component [Recharts\n(Dashboard Charts)] as recharts
+    component [AuthContext\n(Global State)] as authctx
+}
+
+rectangle "API Gateway Layer\n(Spring Boot 3.4.1 — Port 8080)" as api {
+    component [JWT Security Filter\n(Spring Security 6)] as jwtfilter
+    component [CORS Configuration] as cors
+}
+
+rectangle "Presentation Layer\n(REST Controllers)" as controllers {
+    component [AuthController] as authctrl
+    component [FarmController] as farmctrl
+    component [CropController] as cropctrl
+    component [ActivityController] as actctrl
+    component [DashboardController] as dashctrl
+    component [AdminController] as adminctrl
+    component [NotificationController] as notifctrl
+}
+
+rectangle "Business Logic Layer\n(Service Classes)" as services {
+    component [AuthService] as authsvc
+    component [FarmService] as farmsvc
+    component [CropLifecycleService] as cropsvc
+    component [ActivityService] as actsvc
+    component [DashboardService] as dashsvc
+    component [NotificationService] as notifsvc
+    component [ReportService] as reportsvc
+}
+
+rectangle "Data Access Layer\n(Spring Data JPA Repositories)" as repos {
+    component [UserRepository] as userrepo
+    component [FarmRepository] as farmrepo
+    component [CropAllocationRepository] as allocrepo
+    component [ActivityRepository] as actrepo
+    component [HarvestRepository] as harvestrepo
+    component [NotificationRepository] as notifrepo
+}
+
+rectangle "Security & Utility Layer" as security {
+    component [JwtTokenProvider] as jwt
+    component [PasswordEncoder\n(BCrypt)] as pwd
+    component [MapStruct Mappers\n(Entity <-> DTO)] as mapper
+    component [GlobalExceptionHandler] as exchandler
+}
+
+database "MySQL 8.0.44\n(Port 3306)\nsmart_agriculture_db" as mysql {
+    component [users] as t1
+    component [farms / fields] as t2
+    component [crops / allocations] as t3
+    component [lifecycle_records] as t4
+    component [farm_activities] as t5
+    component [task_assignments] as t6
+    component [harvest_records] as t7
+    component [notifications] as t8
+}
+
+farmer --> react
+worker --> react
+admin --> react
+
+react --> router
+react --> axios
+react --> recharts
+react --> authctx
+react --> tailwind
+
+axios --> cors : "HTTP/REST\nJSON + JWT Bearer"
+cors --> jwtfilter
+jwtfilter --> controllers
+
+authctrl --> authsvc
+farmctrl --> farmsvc
+cropctrl --> cropsvc
+actctrl --> actsvc
+dashctrl --> dashsvc
+adminctrl --> authsvc
+notifctrl --> notifsvc
+
+authsvc --> userrepo
+farmsvc --> farmrepo
+cropsvc --> allocrepo
+actsvc --> actrepo
+dashsvc --> farmrepo
+dashsvc --> allocrepo
+dashsvc --> actrepo
+dashsvc --> harvestrepo
+notifsvc --> notifrepo
+
+authsvc --> jwt
+authsvc --> pwd
+services --> mapper
+
+userrepo --> mysql
+farmrepo --> mysql
+allocrepo --> mysql
+actrepo --> mysql
+harvestrepo --> mysql
+notifrepo --> mysql
+
+controllers --> exchandler
+
+note right of jwtfilter
+  Every request (except /auth/**)
+  validated for JWT token.
+  Role extracted from token claims.
+  RBAC enforced per endpoint.
+end note
+
+note bottom of mysql
+  15 tables | Foreign keys enforced
+  Timestamps on all entities
+  Indexes on FK and query columns
+end note
+
+@enduml

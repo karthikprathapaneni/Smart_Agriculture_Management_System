@@ -1,0 +1,256 @@
+@startuml Smart_Agriculture_ER_Diagram
+!theme plain
+skinparam backgroundColor #FFFDE7
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 10
+
+title Smart Agriculture System — Entity-Relationship Diagram\n(Relational Database Schema)
+
+skinparam entity {
+    BackgroundColor #FFF8E1
+    BorderColor #F57F17
+    HeaderBackgroundColor #F57F17
+    HeaderFontColor #FFFFFF
+}
+
+entity "users" as users {
+    * id : BIGINT <<PK>> <<AUTO_INCREMENT>>
+    --
+    * full_name : VARCHAR(150) NOT NULL
+    * email : VARCHAR(255) NOT NULL <<UNIQUE>>
+    * password_hash : VARCHAR(255) NOT NULL
+    phone : VARCHAR(20)
+    * role : ENUM('FARMER','FARM_WORKER','ADMIN')
+    * is_active : BOOLEAN DEFAULT TRUE
+    * created_at : DATETIME
+    * updated_at : DATETIME
+}
+
+entity "farms" as farms {
+    * id : BIGINT <<PK>>
+    --
+    * owner_id : BIGINT <<FK→users>>
+    * name : VARCHAR(200) NOT NULL
+    * location : VARCHAR(500)
+    * total_area_hectares : DECIMAL(10,2)
+    farm_type : VARCHAR(100)
+    description : TEXT
+    established_date : DATE
+    * created_at : DATETIME
+    * updated_at : DATETIME
+}
+
+entity "fields" as fields {
+    * id : BIGINT <<PK>>
+    --
+    * farm_id : BIGINT <<FK→farms>>
+    * field_name : VARCHAR(200) NOT NULL
+    * area_hectares : DECIMAL(10,2) NOT NULL
+    soil_type : VARCHAR(100)
+    irrigation_type : VARCHAR(100)
+    gps_latitude : DECIMAL(10,7)
+    gps_longitude : DECIMAL(10,7)
+    * is_active : BOOLEAN DEFAULT TRUE
+    * created_at : DATETIME
+    * updated_at : DATETIME
+}
+
+entity "crops" as crops {
+    * id : BIGINT <<PK>>
+    --
+    * crop_name : VARCHAR(200) NOT NULL
+    variety : VARCHAR(200)
+    category : VARCHAR(100)
+    typical_growth_duration_days : INT
+    description : TEXT
+    * created_at : DATETIME
+    * updated_at : DATETIME
+}
+
+entity "crop_allocations" as crop_alloc {
+    * id : BIGINT <<PK>>
+    --
+    * field_id : BIGINT <<FK→fields>>
+    * crop_id : BIGINT <<FK→crops>>
+    * allocated_date : DATE NOT NULL
+    sowing_date : DATE
+    expected_harvest_date : DATE
+    actual_harvest_date : DATE
+    season : VARCHAR(50)
+    * status : ENUM('PLANNED','ACTIVE','COMPLETED','FAILED','ABANDONED')
+    notes : TEXT
+    * created_at : DATETIME
+    * updated_at : DATETIME
+}
+
+entity "crop_lifecycle_records" as lifecycle {
+    * id : BIGINT <<PK>>
+    --
+    * allocation_id : BIGINT <<FK→crop_allocations>>
+    * stage : ENUM('LAND_PREPARATION','SOWING','GERMINATION',\n'VEGETATIVE_GROWTH','FLOWERING','FRUITING',\n'MATURITY','HARVESTING')
+    * start_date : DATE NOT NULL
+    expected_end_date : DATE
+    actual_end_date : DATE
+    observations : TEXT
+    * is_completed : BOOLEAN DEFAULT FALSE
+    * created_at : DATETIME
+    * updated_at : DATETIME
+}
+
+entity "irrigation_schedules" as irrigation {
+    * id : BIGINT <<PK>>
+    --
+    * allocation_id : BIGINT <<FK→crop_allocations>>
+    * scheduled_date : DATE NOT NULL
+    duration_minutes : INT
+    water_volume_litres : DECIMAL(10,2)
+    irrigation_method : VARCHAR(100)
+    * status : ENUM('PENDING','COMPLETED','MISSED','RESCHEDULED')
+    completed_date : DATE
+    notes : TEXT
+    * created_at : DATETIME
+    * updated_at : DATETIME
+}
+
+entity "fertilizer_schedules" as fertilizer {
+    * id : BIGINT <<PK>>
+    --
+    * allocation_id : BIGINT <<FK→crop_allocations>>
+    * fertilizer_name : VARCHAR(200) NOT NULL
+    fertilizer_type : VARCHAR(100)
+    * quantity_kg : DECIMAL(10,3) NOT NULL
+    application_method : VARCHAR(100)
+    * scheduled_date : DATE NOT NULL
+    * status : ENUM('PENDING','COMPLETED','MISSED','RESCHEDULED')
+    completed_date : DATE
+    notes : TEXT
+    * created_at : DATETIME
+    * updated_at : DATETIME
+}
+
+entity "harvest_records" as harvest {
+    * id : BIGINT <<PK>>
+    --
+    * allocation_id : BIGINT <<FK→crop_allocations>>
+    * harvest_date : DATE NOT NULL
+    * quantity_kg : DECIMAL(10,3) NOT NULL
+    quality_grade : ENUM('GRADE_A','GRADE_B','GRADE_C','POOR')
+    storage_location : VARCHAR(200)
+    market_price_per_kg : DECIMAL(10,2)
+    notes : TEXT
+    * created_at : DATETIME
+    * updated_at : DATETIME
+}
+
+entity "farm_activities" as activities {
+    * id : BIGINT <<PK>>
+    --
+    * farm_id : BIGINT <<FK→farms>>
+    field_id : BIGINT <<FK→fields>>
+    * title : VARCHAR(300) NOT NULL
+    description : TEXT
+    * activity_type : ENUM('IRRIGATION','FERTILIZATION','PESTICIDE_APPLICATION',\n'PLOUGHING','WEEDING','HARVESTING',\n'EQUIPMENT_MAINTENANCE','INSPECTION','OTHER')
+    * scheduled_date : DATE NOT NULL
+    completed_date : DATE
+    * priority : INT DEFAULT 2
+    * status : ENUM('PENDING','IN_PROGRESS','COMPLETED','OVERDUE','CANCELLED')
+    * created_at : DATETIME
+    * updated_at : DATETIME
+}
+
+entity "task_assignments" as tasks {
+    * id : BIGINT <<PK>>
+    --
+    * activity_id : BIGINT <<FK→farm_activities>>
+    * worker_id : BIGINT <<FK→users>>
+    * assigned_date : DATE NOT NULL
+    instructions : TEXT
+    * status : ENUM('ASSIGNED','IN_PROGRESS','COMPLETED','REJECTED')
+    completed_date : DATE
+    worker_notes : TEXT
+    * created_at : DATETIME
+    * updated_at : DATETIME
+}
+
+entity "labour_records" as labour {
+    * id : BIGINT <<PK>>
+    --
+    * worker_id : BIGINT <<FK→users>>
+    * activity_id : BIGINT <<FK→farm_activities>>
+    * work_date : DATE NOT NULL
+    * hours_worked : DECIMAL(5,2) NOT NULL
+    wage_rate_per_hour : DECIMAL(10,2)
+    notes : TEXT
+    * created_at : DATETIME
+    * updated_at : DATETIME
+}
+
+entity "equipment" as equip {
+    * id : BIGINT <<PK>>
+    --
+    * farm_id : BIGINT <<FK→farms>>
+    * equipment_name : VARCHAR(200) NOT NULL
+    equipment_type : VARCHAR(100)
+    model_number : VARCHAR(100)
+    purchase_date : DATE
+    * condition : ENUM('EXCELLENT','GOOD','FAIR','NEEDS_REPAIR','OUT_OF_SERVICE')
+    * is_available : BOOLEAN DEFAULT TRUE
+    notes : TEXT
+    * created_at : DATETIME
+    * updated_at : DATETIME
+}
+
+entity "resource_usage" as resources {
+    * id : BIGINT <<PK>>
+    --
+    * activity_id : BIGINT <<FK→farm_activities>>
+    * resource_type : ENUM('WATER','FERTILIZER','PESTICIDE','FUEL','SEED','LABOUR','OTHER')
+    * quantity : DECIMAL(12,3) NOT NULL
+    * unit : VARCHAR(50) NOT NULL
+    cost_per_unit : DECIMAL(10,2)
+    notes : TEXT
+    * created_at : DATETIME
+    * updated_at : DATETIME
+}
+
+entity "notifications" as notifs {
+    * id : BIGINT <<PK>>
+    --
+    * user_id : BIGINT <<FK→users>>
+    * title : VARCHAR(300) NOT NULL
+    * message : TEXT NOT NULL
+    * type : ENUM('IRRIGATION_DUE','FERTILIZER_DUE','TASK_ASSIGNED',\n'ACTIVITY_OVERDUE','HARVEST_DUE','SYSTEM')
+    related_entity_id : BIGINT
+    * is_read : BOOLEAN DEFAULT FALSE
+    read_at : DATETIME
+    * created_at : DATETIME
+    * updated_at : DATETIME
+}
+
+' ============================================================
+' RELATIONSHIPS
+' ============================================================
+users ||--o{ farms : "owner_id\n1 farmer → many farms"
+users ||--o{ task_assignments : "worker_id\n1 worker → many tasks"
+users ||--o{ labour_records : "worker_id"
+users ||--o{ notifs : "user_id\n1 user → many notifications"
+
+farms ||--|{ fields : "farm_id\n1 farm → 1..* fields"
+farms ||--o{ activities : "farm_id\n1 farm → many activities"
+farms ||--o{ equip : "farm_id\n1 farm → many equipment"
+
+fields ||--o{ crop_alloc : "field_id\n1 field → many allocations"
+fields ||--o{ activities : "field_id (nullable)"
+
+crops ||--o{ crop_alloc : "crop_id\n1 crop → many allocations"
+
+crop_alloc ||--|{ lifecycle : "allocation_id\n1 allocation → many stages"
+crop_alloc ||--o{ irrigation : "allocation_id"
+crop_alloc ||--o{ fertilizer : "allocation_id"
+crop_alloc ||--o{ harvest : "allocation_id"
+
+activities ||--o{ tasks : "activity_id\n1 activity → many tasks"
+activities ||--o{ labour : "activity_id"
+activities ||--o{ resources : "activity_id"
+
+@enduml

@@ -1,0 +1,104 @@
+@startuml Smart_Agriculture_State_Task
+!theme plain
+skinparam backgroundColor #FAFAFA
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+
+title State Diagram — Farm Activity and Task Assignment Status
+
+skinparam state {
+    BackgroundColor #FFF8E1
+    BorderColor #F57F17
+    FontColor #E65100
+    ArrowColor #F57F17
+    StartColor #E65100
+    EndColor #BF360C
+}
+
+[*] --> ActivityPending : Farmer creates\nFarmActivity\n[status=PENDING]
+
+state "FarmActivity States" as FA {
+    state ActivityPending : entry / Set scheduledDate
+    state ActivityPending : do / Check if workers assigned
+
+    state ActivityInProgress : entry / At least one task ASSIGNED
+    state ActivityInProgress : do / Monitor task completions
+
+    state ActivityCompleted : entry / Record completedDate
+    state ActivityCompleted : do / Trigger resource usage summary
+
+    state ActivityOverdue : entry / scheduledDate < today AND status ≠ COMPLETED
+    state ActivityOverdue : do / Send overdue notification to farmer
+
+    state ActivityCancelled : entry / Record cancellation reason
+
+    ActivityPending --> ActivityInProgress : Worker task\nassigned [ASSIGNED]
+
+    ActivityPending --> ActivityOverdue : scheduledDate passed\n[batch job detects]\n[status→OVERDUE]
+
+    ActivityPending --> ActivityCancelled : Farmer cancels
+
+    ActivityInProgress --> ActivityCompleted : Farmer marks\ncomplete\nor all tasks done
+
+    ActivityInProgress --> ActivityOverdue : scheduledDate passed\n[still not done]
+
+    ActivityInProgress --> ActivityCancelled : Farmer cancels
+
+    ActivityOverdue --> ActivityInProgress : Farmer resumes\nwork
+
+    ActivityOverdue --> ActivityCancelled : Farmer cancels
+}
+
+[*] --> TaskAssigned : Farmer assigns worker\nTaskAssignment created\n[status=ASSIGNED]
+
+state "TaskAssignment States" as TA {
+    state TaskAssigned : entry / Notify worker via Notification
+    state TaskAssigned : do / Visible in worker's task list
+
+    state TaskInProgress : entry / Worker starts work
+    state TaskInProgress : do / Timer tracking optional
+
+    state TaskCompleted : entry / Worker adds completion notes
+    state TaskCompleted : entry / completedDate = today
+    state TaskCompleted : do / Notify farmer
+
+    state TaskRejected : entry / Worker rejects with reason
+    state TaskRejected : do / Notify farmer to reassign
+
+    TaskAssigned --> TaskInProgress : Worker clicks\n"Start Work"
+
+    TaskAssigned --> TaskRejected : Worker rejects\ntask with reason
+
+    TaskInProgress --> TaskCompleted : Worker marks\n"Complete"\n[notes added]
+
+    TaskInProgress --> TaskAssigned : Worker pauses\n(reset to assigned)
+}
+
+TaskAssigned --> ActivityInProgress : Activity status\nupdated to IN_PROGRESS
+
+TaskCompleted --> ActivityCompleted : All tasks completed\n[Activity auto-completes]
+
+TaskRejected --> ActivityPending : Activity reverts to\nPENDING if no other tasks
+
+ActivityCompleted --> [*]
+ActivityCancelled --> [*]
+TaskCompleted --> [*]
+TaskRejected --> [*]
+
+note bottom of ActivityOverdue
+  A scheduled job runs nightly.
+  Any PENDING or IN_PROGRESS activity
+  with scheduledDate < LocalDate.now()
+  is updated to OVERDUE.
+  Farmer notification is generated.
+end note
+
+note bottom of TaskCompleted
+  When task is completed,
+  the system checks if ALL tasks
+  for the activity are COMPLETED.
+  If yes → Activity automatically
+  set to COMPLETED.
+end note
+
+@enduml

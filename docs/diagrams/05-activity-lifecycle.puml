@@ -1,0 +1,140 @@
+@startuml Smart_Agriculture_Activity_Lifecycle
+!theme plain
+skinparam backgroundColor #F9FBE7
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title Crop Lifecycle Management — Activity Diagram\n(Farmer's Complete Workflow)
+
+skinparam activity {
+    BackgroundColor #E8F5E9
+    BorderColor #2E7D32
+    FontColor #1B5E20
+    ArrowColor #2E7D32
+    StartColor #1B5E20
+    EndColor #1B5E20
+    BarColor #2E7D32
+    DiamondBackgroundColor #FFF9C4
+    DiamondBorderColor #F57F17
+}
+
+start
+
+:Farmer logs into system;
+:Navigates to Farm Management;
+
+:Selects a Farm;
+
+fork
+    :View existing fields;
+fork again
+    :Register new field\n(area, soil type, irrigation type);
+end fork
+
+:Select a field for cropping;
+
+:Choose crop type from catalog\n(or register new crop type);
+
+:Create Crop Allocation\n(crop + field + season + sowing date);
+
+note right
+    **CropAllocation created**
+    Status: PLANNED → ACTIVE
+    System records allocation date
+    Expected harvest date calculated
+end note
+
+' ---- LIFECYCLE STAGE 1 ----
+:Stage 1: LAND PREPARATION;
+:Record observations and start date;
+:Schedule ploughing activities;
+:Assign tasks to farm workers;
+
+' ---- LIFECYCLE STAGE 2 ----
+:Stage 2: SOWING;
+:Record sowing date and seed quantity;
+:Log resource usage (seed, labour);
+
+' ---- LIFECYCLE STAGE 3 ----
+:Stage 3: GERMINATION;
+:Monitor and record germination rate;
+
+if (Germination rate acceptable?) then (YES)
+    :Continue to next stage;
+else (NO)
+    :Add crop health note (LOW severity);
+    :Resow affected areas;
+    :Continue monitoring;
+endif
+
+' ---- LIFECYCLE STAGE 4 ----
+:Stage 4: VEGETATIVE GROWTH;
+
+fork
+    :Schedule irrigation;
+    :Track water usage per schedule;
+fork again
+    :Schedule fertilizer application;
+    :Log fertilizer resource usage;
+fork again
+    :Schedule pesticide application if needed;
+    :Record pesticide resource usage;
+end fork
+
+:Monitor crop health regularly;
+:Add observations to lifecycle record;
+
+' ---- LIFECYCLE STAGE 5 ----
+:Stage 5: FLOWERING;
+:Record flowering date;
+:Observe and document flowering health;
+
+if (Signs of disease or pest?) then (YES)
+    :Add crop health note (HIGH severity);
+    :Create pesticide spray activity;
+    :Assign task to worker;
+else (NO)
+    :Continue normal monitoring;
+endif
+
+' ---- LIFECYCLE STAGE 6 ----
+:Stage 6: FRUITING;
+:Record fruiting onset date;
+:Continue irrigation and fertilizer schedule;
+:Monitor fruit development;
+
+' ---- LIFECYCLE STAGE 7 ----
+:Stage 7: MATURITY;
+:Record maturity date;
+:Assess crop readiness for harvest;
+
+if (Crop ready for harvest?) then (YES)
+    :Proceed to harvest planning;
+else (NO)
+    :Continue monitoring;
+    :Update expected harvest date;
+    :Go back to maturity monitoring;
+endif
+
+' ---- LIFECYCLE STAGE 8 ----
+:Stage 8: HARVESTING;
+:Create HARVESTING farm activity;
+:Assign harvest tasks to workers;
+:Record harvest date and quantity (kg);
+:Grade harvest quality (A/B/C/POOR);
+:Record storage location;
+:Update CropAllocation status → COMPLETED;
+
+:Generate harvest record;
+note right
+    **HarvestRecord created**
+    Fields: quantity_kg, quality_grade,
+    storage_location, market_price
+end note
+
+:View harvest production reports;
+:Dashboard metrics updated automatically;
+
+stop
+
+@enduml

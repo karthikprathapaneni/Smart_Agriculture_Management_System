@@ -1,0 +1,181 @@
+@startuml Smart_Agriculture_Sequence_Task_Assignment
+!theme plain
+skinparam backgroundColor #FAFAFA
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title Sequence Diagram — Task Creation and Worker Assignment
+
+skinparam sequence {
+    ParticipantBackgroundColor #E8F5E9
+    ParticipantBorderColor #2E7D32
+    ActorBackgroundColor #E3F2FD
+    ActorBorderColor #1565C0
+    ArrowColor #37474F
+    LifeLineBorderColor #9E9E9E
+    ActivationBackgroundColor #FFF9C4
+    ActivationBorderColor #F57F17
+    NoteBackgroundColor #FFF3E0
+    NoteBorderColor #E65100
+}
+
+actor "Farmer" as farmer
+actor "Farm Worker" as worker
+participant "React Frontend" as ui
+participant "ActivityController" as actCtrl
+participant "TaskController" as taskCtrl
+participant "JwtSecurityFilter" as sec
+participant "ActivityService\nImpl" as actSvc
+participant "TaskAssignmentService\nImpl" as taskSvc
+participant "FarmRepository" as farmRepo
+participant "UserRepository" as userRepo
+participant "ActivityRepository" as actRepo
+participant "TaskRepository" as taskRepo
+participant "NotificationService" as notifSvc
+database "MySQL DB" as db
+
+== Phase A: Farmer Creates Farm Activity ==
+
+farmer -> ui : Fill "Create Activity" form\n(title, type=IRRIGATION, farm, field, date, priority=HIGH)
+activate ui
+ui -> actCtrl : POST /api/v1/farms/{farmId}/activities\nBody: { title, activityType, scheduledDate, fieldId, priority }
+activate actCtrl
+
+actCtrl -> sec : Validate JWT token
+sec --> actCtrl : Valid, role=FARMER, userId=5
+
+actCtrl -> actSvc : createActivity(request, farmerId=5)
+activate actSvc
+
+actSvc -> farmRepo : findByIdAndOwnerId(farmId, 5)
+activate farmRepo
+farmRepo -> db : SELECT * FROM farms WHERE id=? AND owner_id=?
+db --> farmRepo : Farm entity
+farmRepo --> actSvc : Farm entity
+deactivate farmRepo
+
+actSvc -> actSvc : Validate scheduledDate not in the past
+actSvc -> actSvc : Create FarmActivity entity\nstatus = PENDING
+
+actSvc -> actRepo : save(activity)
+activate actRepo
+actRepo -> db : INSERT INTO farm_activities (...)
+db --> actRepo : activity.id = 101
+actRepo --> actSvc : Saved FarmActivity
+deactivate actRepo
+
+actSvc --> actCtrl : ActivityResponse DTO (id=101)
+deactivate actSvc
+
+actCtrl --> ui : 201 Created\n{ success: true, data: { activityId: 101, status: "PENDING" } }
+ui --> farmer : Activity created ✅
+
+deactivate actCtrl
+
+== Phase B: Farmer Assigns Task to Worker ==
+
+farmer -> ui : In activity detail, click "Assign Worker"\nSelect worker from dropdown, add instructions
+ui -> taskCtrl : POST /api/v1/activities/101/tasks\nBody: { workerId: 12, instructions: "Water the north section" }
+activate taskCtrl
+
+taskCtrl -> sec : Validate JWT
+sec --> taskCtrl : Valid, role=FARMER
+
+taskCtrl -> taskSvc : assignTask(activityId=101, workerId=12, instructions, farmerId=5)
+activate taskSvc
+
+taskSvc -> actRepo : findByIdAndFarmOwnerId(101, 5)
+actRepo -> db : SELECT * FROM farm_activities WHERE id=? ...
+db --> actRepo : FarmActivity(id=101, status=PENDING)
+actRepo --> taskSvc : FarmActivity
+
+taskSvc -> userRepo : findByIdAndRole(workerId=12, FARM_WORKER)
+activate userRepo
+userRepo -> db : SELECT * FROM users WHERE id=12 AND role='FARM_WORKER'
+db --> userRepo : User(id=12, name="Ramu", role=FARM_WORKER)
+userRepo --> taskSvc : Worker User entity
+deactivate userRepo
+
+taskSvc -> taskSvc : Create TaskAssignment entity\nstatus = ASSIGNED, assignedDate = today
+
+taskSvc -> taskRepo : save(taskAssignment)
+activate taskRepo
+taskRepo -> db : INSERT INTO task_assignments (activity_id=101, worker_id=12, ...)
+db --> taskRepo : taskAssignment.id = 55
+taskRepo --> taskSvc : Saved TaskAssignment
+deactivate taskRepo
+
+taskSvc -> actRepo : updateStatus(activityId=101, IN_PROGRESS)
+actRepo -> db : UPDATE farm_activities SET status='IN_PROGRESS' WHERE id=101
+
+taskSvc -> notifSvc : createTaskNotification(worker, activity, task)
+activate notifSvc
+notifSvc -> db : INSERT INTO notifications (user_id=12, type=TASK_ASSIGNED,\ntitle="New Task Assigned", message="...")
+db --> notifSvc : notification saved
+notifSvc --> taskSvc : done
+deactivate notifSvc
+
+taskSvc --> taskCtrl : TaskAssignmentResponse DTO (taskId=55)
+deactivate taskSvc
+
+taskCtrl --> ui : 201 Created\n{ success: true, data: { taskId: 55, status: "ASSIGNED", worker: "Ramu" } }
+ui --> farmer : Worker assigned ✅
+
+deactivate taskCtrl
+deactivate ui
+
+== Phase C: Worker Views and Updates Task ==
+
+worker -> ui : Login as FARM_WORKER
+ui -> ui : Navigate to "My Tasks" page
+ui -> taskCtrl : GET /api/v1/tasks/my-tasks?status=ASSIGNED
+activate taskCtrl
+taskCtrl -> sec : Validate JWT (role=FARM_WORKER, userId=12)
+sec --> taskCtrl : Valid
+taskCtrl -> taskSvc : getMyTasks(workerId=12, status=ASSIGNED)
+activate taskSvc
+taskSvc -> taskRepo : findByWorkerIdAndStatus(12, ASSIGNED)
+taskRepo -> db : SELECT * FROM task_assignments WHERE worker_id=12 ...
+db --> taskRepo : [TaskAssignment(id=55, ...)]
+taskRepo --> taskSvc : List<TaskAssignment>
+taskSvc --> taskCtrl : List<TaskResponse>
+deactivate taskSvc
+taskCtrl --> ui : 200 OK\n{ data: [{ taskId:55, activity:"Irrigate North Field", due:"2026-11-25" }] }
+ui --> worker : Display task list
+
+deactivate taskCtrl
+
+worker -> ui : Click task, click "Start Work"
+ui -> taskCtrl : PATCH /api/v1/tasks/55/status\nBody: { status: "IN_PROGRESS" }
+activate taskCtrl
+taskCtrl -> sec : Validate (role=FARM_WORKER, userId=12)
+sec --> taskCtrl : Valid
+taskCtrl -> taskSvc : updateTaskStatus(taskId=55, workerId=12, IN_PROGRESS, notes=null)
+activate taskSvc
+taskSvc -> taskRepo : findByIdAndWorkerId(55, 12)
+db --> taskRepo : TaskAssignment(id=55)
+taskSvc -> taskSvc : Update status = IN_PROGRESS
+taskSvc -> taskRepo : save(task)
+db --> taskRepo : updated
+taskSvc --> taskCtrl : TaskResponse
+deactivate taskSvc
+taskCtrl --> ui : 200 OK { status: "IN_PROGRESS" }
+ui --> worker : Task status updated ✅
+
+worker -> ui : Click "Mark Complete", add notes
+ui -> taskCtrl : PATCH /api/v1/tasks/55/status\nBody: { status: "COMPLETED", notes: "Done - 500L used" }
+activate taskCtrl
+taskCtrl -> taskSvc : updateTaskStatus(55, 12, COMPLETED, notes)
+activate taskSvc
+taskSvc -> taskSvc : Update status=COMPLETED, completedDate=today, workerNotes
+taskSvc -> taskRepo : save(task)
+taskSvc -> notifSvc : notifyFarmer(farm.ownerId, "Task completed by Ramu")
+taskSvc --> taskCtrl : TaskResponse(COMPLETED)
+deactivate taskSvc
+taskCtrl --> ui : 200 OK
+ui --> worker : ✅ Marked complete
+
+deactivate taskCtrl
+deactivate ui
+
+@enduml

@@ -1,0 +1,145 @@
+@startuml Smart_Agriculture_Sequence_Crop_Registration
+!theme plain
+skinparam backgroundColor #FAFAFA
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title Sequence Diagram — Crop Allocation and Lifecycle Stage Update
+
+skinparam sequence {
+    ParticipantBackgroundColor #E8F5E9
+    ParticipantBorderColor #2E7D32
+    ActorBackgroundColor #E3F2FD
+    ActorBorderColor #1565C0
+    ArrowColor #37474F
+    LifeLineBorderColor #9E9E9E
+    ActivationBackgroundColor #FFF9C4
+    ActivationBorderColor #F57F17
+    NoteBackgroundColor #FFF3E0
+    NoteBorderColor #E65100
+}
+
+actor "Farmer" as farmer
+participant "React Frontend" as ui
+participant "CropController" as ctrl
+participant "JwtSecurityFilter" as sec
+participant "CropLifecycleService" as svc
+participant "FieldRepository" as fieldrepo
+participant "CropRepository" as croprepo
+participant "CropAllocationRepository" as allocrepo
+participant "LifecycleRecordRepository" as lifeRepo
+participant "NotificationService" as notifSvc
+database "MySQL DB" as db
+
+== Step 1: Farmer Allocates Crop to Field ==
+
+farmer -> ui : Fill crop allocation form\n(select field, crop, sowing date, season)
+activate ui
+ui -> ctrl : POST /api/v1/fields/{fieldId}/allocations\nBody: { cropId, sowingDate, season, expectedHarvestDate }
+activate ctrl
+
+ctrl -> sec : Validate JWT token
+activate sec
+sec --> ctrl : Token valid, role=FARMER, userId=5
+deactivate sec
+
+ctrl -> svc : allocateCrop(request, farmerId=5)
+activate svc
+
+svc -> fieldrepo : findById(fieldId)
+activate fieldrepo
+fieldrepo -> db : SELECT * FROM fields WHERE id=?
+db --> fieldrepo : Field record
+fieldrepo --> svc : Field entity
+deactivate fieldrepo
+
+svc -> svc : verify field belongs to farmer's farm
+svc -> svc : verify field has no ACTIVE allocation
+
+alt Field already has ACTIVE allocation
+    svc --> ctrl : throw FieldAlreadyAllocatedException
+    ctrl --> ui : 409 Conflict\n{ success: false, message: "Field already has active crop" }
+    ui --> farmer : Show error toast ❌
+else Field is available
+    svc -> croprepo : findById(cropId)
+    activate croprepo
+    croprepo -> db : SELECT * FROM crops WHERE id=?
+    db --> croprepo : Crop record
+    croprepo --> svc : Crop entity
+    deactivate croprepo
+
+    svc -> svc : Create CropAllocation entity\nstatus = ACTIVE
+    svc -> allocrepo : save(cropAllocation)
+    activate allocrepo
+    allocrepo -> db : INSERT INTO crop_allocations (...)
+    db --> allocrepo : allocation.id = 42
+    allocrepo --> svc : Saved CropAllocation
+    deactivate allocrepo
+
+    svc -> svc : Create initial lifecycle record\nstage = LAND_PREPARATION
+    svc -> lifeRepo : save(lifecycleRecord)
+    activate lifeRepo
+    lifeRepo -> db : INSERT INTO crop_lifecycle_records (...)
+    db --> lifeRepo : lifecycleRecord.id = 1
+    lifeRepo --> svc : Saved LifecycleRecord
+    deactivate lifeRepo
+
+    svc --> ctrl : AllocationResponse DTO
+    ctrl --> ui : 201 Created\n{ success: true, data: { allocationId: 42, currentStage: "LAND_PREPARATION" } }
+    ui --> farmer : Show success ✅ "Crop allocated successfully"
+end
+deactivate svc
+deactivate ctrl
+
+== Step 2: Farmer Updates Lifecycle Stage ==
+
+farmer -> ui : Open allocation, click "Advance Stage"\nSelect SOWING, add observations
+ui -> ctrl : PATCH /api/v1/allocations/42/lifecycle\nBody: { stage: "SOWING", observations: "...", startDate: "2026-11-25" }
+activate ctrl
+
+ctrl -> sec : Validate JWT
+sec --> ctrl : Valid, role=FARMER
+
+ctrl -> svc : updateLifecycleStage(allocationId=42, stage=SOWING, obs, date)
+activate svc
+
+svc -> allocrepo : findById(42)
+allocrepo -> db : SELECT ...
+db --> allocrepo : CropAllocation
+allocrepo --> svc : CropAllocation entity
+
+svc -> lifeRepo : findCurrentByAllocationId(42)
+lifeRepo -> db : SELECT ... WHERE allocation_id=42 AND is_completed=false
+db --> lifeRepo : LifecycleRecord (LAND_PREPARATION)
+lifeRepo --> svc : Current stage record
+
+svc -> svc : Mark previous stage COMPLETED\n(actual_end_date = today)
+svc -> lifeRepo : save(completedRecord)
+lifeRepo -> db : UPDATE crop_lifecycle_records ...
+
+svc -> svc : Create new LifecycleRecord for SOWING
+svc -> lifeRepo : save(newRecord)
+lifeRepo -> db : INSERT INTO crop_lifecycle_records (stage=SOWING, ...)
+
+note over svc
+    If stage = HARVESTING,
+    update CropAllocation.status = COMPLETED
+    and set actual_harvest_date
+end note
+
+svc -> notifSvc : scheduleStageNotification(allocation, SOWING)
+activate notifSvc
+notifSvc -> db : INSERT INTO notifications (user_id, message, type=SYSTEM)
+notifSvc --> svc : done
+deactivate notifSvc
+
+svc --> ctrl : LifecycleRecordResponse DTO
+deactivate svc
+
+ctrl --> ui : 200 OK\n{ success: true, data: { stage: "SOWING", allocationId: 42 } }
+ui --> farmer : Update lifecycle timeline UI ✅
+
+deactivate ctrl
+deactivate ui
+
+@enduml
