@@ -1,7 +1,13 @@
 import axios from 'axios';
 
+const baseURL =
+  import.meta.env.VITE_API_BASE_URL ||
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    ? 'http://localhost:8080/api/v1'
+    : '/api/v1');
+
 const api = axios.create({
-  baseURL: 'http://localhost:8080/api/v1',
+  baseURL,
 });
 
 api.interceptors.request.use((config) => {

@@ -23,6 +23,7 @@
 target/
 backend/target/
 !.mvn/wrapper/maven-wrapper.jar
+!backend/.mvn/wrapper/maven-wrapper.jar
 
 # Node dependencies and build output
 node_modules/
