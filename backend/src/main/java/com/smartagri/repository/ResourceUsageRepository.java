@@ -6,4 +6,5 @@ import java.util.List;
 
 public interface ResourceUsageRepository extends JpaRepository<ResourceUsage, Long> {
     List<ResourceUsage> findByActivityId(Long activityId);
+    List<ResourceUsage> findByActivityFarmOwnerId(Long ownerId);
 }

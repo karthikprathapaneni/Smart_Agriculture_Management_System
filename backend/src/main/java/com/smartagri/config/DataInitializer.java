@@ -24,8 +24,11 @@ public class DataInitializer {
                                       FarmActivityRepository activityRepository,
                                       TaskAssignmentRepository taskRepository,
                                       IrrigationScheduleRepository irrigationRepository,
+                                      FertilizerScheduleRepository fertilizerRepository,
                                       HarvestRecordRepository harvestRepository,
                                       EquipmentRepository equipmentRepository,
+                                      LabourRecordRepository labourRepository,
+                                      ResourceUsageRepository resourceUsageRepository,
                                       NotificationRepository notificationRepository,
                                       PasswordEncoder passwordEncoder) {
         return args -> {
@@ -89,14 +92,11 @@ public class DataInitializer {
                 ));
             }
 
-            // Clean & reseed rich demonstration farms if needed
-            if (farmRepository.count() < 2) {
-                farmRepository.deleteAll();
-
-                // Farm 1: Main Estate
+            // Seed farms, fields, allocations, operations, and schedules only if DB has no farms yet
+            if (farmRepository.count() == 0) {
                 Farm farm1 = new Farm();
                 farm1.setName("Green Valley Agro Estate & Research Facility");
-                farm1.setLocation("Nashik Agricultural Belt, Maharashtra (Lat: 19.9975° N, 73.7898° E)");
+                farm1.setLocation("Nashik Agricultural Belt, Maharashtra");
                 farm1.setTotalAreaHectares(65.5);
                 farm1.setFarmType("Precision Multi-Crop & Orchard Estate");
                 farm1.setDescription("Integrated precision farming hub combining automated drip fertigation, high-density horticulture, and satellite soil mapping.");
@@ -104,10 +104,9 @@ public class DataInitializer {
                 farm1.setOwner(farmer);
                 farm1 = farmRepository.save(farm1);
 
-                // Farm 2: Secondary Coastal Estate
                 Farm farm2 = new Farm();
                 farm2.setName("Sunrise Organic Coastal Farm");
-                farm2.setLocation("Sindhudurg Agro Belt, Maharashtra (Lat: 16.0232° N, 73.6841° E)");
+                farm2.setLocation("Sindhudurg Agro Belt, Maharashtra");
                 farm2.setTotalAreaHectares(38.0);
                 farm2.setFarmType("Certified Organic Plantation");
                 farm2.setDescription("Organic tropical orchard and grain rotation farm practicing zero-chemical vermicomposting and rainwater harvesting.");
@@ -115,113 +114,36 @@ public class DataInitializer {
                 farm2.setOwner(farmer);
                 farm2 = farmRepository.save(farm2);
 
-                // Fields for Farm 1
-                Field f1 = new Field();
-                f1.setFarm(farm1);
-                f1.setFieldName("Parcel Alpha - Northern Grain Terraces");
-                f1.setAreaHectares(22.0);
-                f1.setSoilType("Alluvial Silt Loam (pH 6.8)");
-                f1.setIrrigationType("Automated Linear Move Pivot");
-                f1.setGpsLatitude(19.9982);
-                f1.setGpsLongitude(73.7910);
-                f1.setActive(true);
-                f1 = fieldRepository.save(f1);
+                Field f1 = saveField(fieldRepository, farm1, "Parcel Alpha - Northern Grain Terraces", 22.0, "Alluvial Silt Loam (pH 6.8)", "Automated Linear Move Pivot", 19.9982, 73.7910);
+                Field f2 = saveField(fieldRepository, farm1, "Parcel Beta - Precision Tomato Polyhouse", 14.5, "Volcanic Loam with Coco-Peat (pH 6.4)", "Subsurface Venturi Drip Fertigation", 19.9961, 73.7885);
+                Field f3 = saveField(fieldRepository, farm1, "Parcel Gamma - Hybrid Maize Basin", 16.0, "Deep Black Cotton Clay (pH 7.2)", "Micro-Sprinkler Grid", 19.9940, 73.7860);
+                Field f4 = saveField(fieldRepository, farm2, "South Ridge - Organic Mango Orchard", 20.0, "Lateritic Coastal Red Soil (pH 6.0)", "Gravity Drip System", 16.0232, 73.6841);
+                Field f5 = saveField(fieldRepository, farm2, "East Valley - Legume Rotation Field", 12.0, "Sandy Clay Loam (pH 6.7)", "Solar Rain-Gun Sprinkler", 16.0245, 73.6860);
 
-                Field f2 = new Field();
-                f2.setFarm(farm1);
-                f2.setFieldName("Parcel Beta - Precision Tomato Polyhouse");
-                f2.setAreaHectares(14.5);
-                f2.setSoilType("Volcanic Loam with Coco-Peat (pH 6.4)");
-                f2.setIrrigationType("Subsurface Venturi Drip Fertigation");
-                f2.setGpsLatitude(19.9961);
-                f2.setGpsLongitude(73.7885);
-                f2.setActive(true);
-                f2 = fieldRepository.save(f2);
-
-                Field f3 = new Field();
-                f3.setFarm(farm1);
-                f3.setFieldName("Parcel Gamma - Hybrid Maize Basin");
-                f3.setAreaHectares(16.0);
-                f3.setSoilType("Deep Black Cotton Clay (pH 7.2)");
-                f3.setIrrigationType("Micro-Sprinkler Grid");
-                f3.setGpsLatitude(19.9940);
-                f3.setGpsLongitude(73.7860);
-                f3.setActive(true);
-                f3 = fieldRepository.save(f3);
-
-                // Fields for Farm 2
-                Field f4 = new Field();
-                f4.setFarm(farm2);
-                f4.setFieldName("South Ridge - Organic Mango Orchard");
-                f4.setAreaHectares(20.0);
-                f4.setSoilType("Lateritic Coastal Red Soil (pH 6.0)");
-                f4.setIrrigationType("Gravity Drip System");
-                f4.setActive(true);
-                f4 = fieldRepository.save(f4);
-
-                Field f5 = new Field();
-                f5.setFarm(farm2);
-                f5.setFieldName("East Valley - Legume Rotation Field");
-                f5.setAreaHectares(12.0);
-                f5.setSoilType("Sandy Clay Loam (pH 6.7)");
-                f5.setIrrigationType("Solar Rain-Gun Sprinkler");
-                f5.setActive(true);
-                f5 = fieldRepository.save(f5);
-
-                // Crop Allocations
                 List<Crop> allCrops = cropRepository.findAll();
                 Crop wheat = allCrops.stream().filter(c -> c.getCropName().contains("Wheat")).findFirst().orElse(allCrops.get(0));
                 Crop tomato = allCrops.stream().filter(c -> c.getCropName().contains("Tomato")).findFirst().orElse(allCrops.get(1));
                 Crop maize = allCrops.stream().filter(c -> c.getCropName().contains("Corn")).findFirst().orElse(allCrops.get(2));
                 Crop soy = allCrops.stream().filter(c -> c.getCropName().contains("Soybean")).findFirst().orElse(allCrops.get(3));
+                Crop rice = allCrops.stream().filter(c -> c.getCropName().contains("Rice")).findFirst().orElse(allCrops.get(0));
 
                 // Alloc 1: Durum Wheat in Vegetative Growth
-                CropAllocation alloc1 = new CropAllocation();
-                alloc1.setField(f1);
-                alloc1.setCrop(wheat);
-                alloc1.setAllocatedDate(LocalDate.now().minusDays(50));
-                alloc1.setSowingDate(LocalDate.now().minusDays(45));
-                alloc1.setExpectedHarvestDate(LocalDate.now().plusDays(70));
-                alloc1.setSeason("Rabi High-Yield Season");
-                alloc1.setStatus(AllocationStatus.ACTIVE);
-                alloc1.setNotes("Certified seed treated with Trichoderma viride. Seed rate: 100 kg/ha.");
-                alloc1 = allocationRepository.save(alloc1);
-
-                createLifecycleStep(lifecycleRepository, alloc1, CropLifecycleStage.LAND_PREPARATION, LocalDate.now().minusDays(50), LocalDate.now().minusDays(45), true, "Subsoiling and deep chisel ploughing completed. Laser land levelling performed.");
-                createLifecycleStep(lifecycleRepository, alloc1, CropLifecycleStage.SOWING, LocalDate.now().minusDays(45), LocalDate.now().minusDays(37), true, "Mechanized seed drill sowing at 5cm depth with 20cm row spacing.");
-                createLifecycleStep(lifecycleRepository, alloc1, CropLifecycleStage.GERMINATION, LocalDate.now().minusDays(37), LocalDate.now().minusDays(25), true, "Uniform emergence confirmed at 94% germination rate across all transects.");
-                createLifecycleStep(lifecycleRepository, alloc1, CropLifecycleStage.VEGETATIVE_GROWTH, LocalDate.now().minusDays(25), LocalDate.now().plusDays(15), false, "Crown root initiation and vigorous tillering phase. Average 6.2 tillers per plant.");
+                CropAllocation alloc1 = saveAllocation(allocationRepository, f1, wheat, LocalDate.now().minusDays(50), LocalDate.now().minusDays(45), LocalDate.now().plusDays(70), "Rabi High-Yield Season", AllocationStatus.ACTIVE, "Certified seed treated with Trichoderma viride. Seed rate: 100 kg/ha.");
+                createLifecycleStep(lifecycleRepository, alloc1, CropLifecycleStage.LAND_PREPARATION, LocalDate.now().minusDays(50), LocalDate.now().minusDays(45), true, "Subsoiling and deep chisel ploughing completed.");
+                createLifecycleStep(lifecycleRepository, alloc1, CropLifecycleStage.SOWING, LocalDate.now().minusDays(45), LocalDate.now().minusDays(37), true, "Mechanized seed drill sowing at 5cm depth.");
+                createLifecycleStep(lifecycleRepository, alloc1, CropLifecycleStage.GERMINATION, LocalDate.now().minusDays(37), LocalDate.now().minusDays(25), true, "Uniform emergence confirmed at 94% germination rate.");
+                createLifecycleStep(lifecycleRepository, alloc1, CropLifecycleStage.VEGETATIVE_GROWTH, LocalDate.now().minusDays(25), LocalDate.now().plusDays(15), false, "Crown root initiation and vigorous tillering phase.");
 
                 // Alloc 2: Cluster Tomato in Flowering Stage
-                CropAllocation alloc2 = new CropAllocation();
-                alloc2.setField(f2);
-                alloc2.setCrop(tomato);
-                alloc2.setAllocatedDate(LocalDate.now().minusDays(38));
-                alloc2.setSowingDate(LocalDate.now().minusDays(35));
-                alloc2.setExpectedHarvestDate(LocalDate.now().plusDays(40));
-                alloc2.setSeason("Protected Kharif Cultivation");
-                alloc2.setStatus(AllocationStatus.ACTIVE);
-                alloc2.setNotes("Raised bed transplanting with silver-black reflective mulch film.");
-                alloc2 = allocationRepository.save(alloc2);
-
-                createLifecycleStep(lifecycleRepository, alloc2, CropLifecycleStage.LAND_PREPARATION, LocalDate.now().minusDays(38), LocalDate.now().minusDays(35), true, "Solarized bed preparation with 25 tons/ha enriched compost.");
-                createLifecycleStep(lifecycleRepository, alloc2, CropLifecycleStage.SOWING, LocalDate.now().minusDays(35), LocalDate.now().minusDays(28), true, "Healthy 25-day nursery seedlings transplanted in zigzag pattern.");
-                createLifecycleStep(lifecycleRepository, alloc2, CropLifecycleStage.GERMINATION, LocalDate.now().minusDays(28), LocalDate.now().minusDays(18), true, "100% transplant survival observed after root dip inoculation.");
-                createLifecycleStep(lifecycleRepository, alloc2, CropLifecycleStage.VEGETATIVE_GROWTH, LocalDate.now().minusDays(18), LocalDate.now().minusDays(5), true, "Trellising strings anchored. Lateral suckering pruning completed.");
+                CropAllocation alloc2 = saveAllocation(allocationRepository, f2, tomato, LocalDate.now().minusDays(38), LocalDate.now().minusDays(35), LocalDate.now().plusDays(40), "Protected Kharif Cultivation", AllocationStatus.ACTIVE, "Raised bed transplanting with silver-black reflective mulch film.");
+                createLifecycleStep(lifecycleRepository, alloc2, CropLifecycleStage.LAND_PREPARATION, LocalDate.now().minusDays(38), LocalDate.now().minusDays(35), true, "Solarized bed preparation with enriched compost.");
+                createLifecycleStep(lifecycleRepository, alloc2, CropLifecycleStage.SOWING, LocalDate.now().minusDays(35), LocalDate.now().minusDays(28), true, "Healthy 25-day nursery seedlings transplanted.");
+                createLifecycleStep(lifecycleRepository, alloc2, CropLifecycleStage.GERMINATION, LocalDate.now().minusDays(28), LocalDate.now().minusDays(18), true, "100% transplant survival observed.");
+                createLifecycleStep(lifecycleRepository, alloc2, CropLifecycleStage.VEGETATIVE_GROWTH, LocalDate.now().minusDays(18), LocalDate.now().minusDays(5), true, "Trellising strings anchored. Lateral suckering completed.");
                 createLifecycleStep(lifecycleRepository, alloc2, CropLifecycleStage.FLOWERING, LocalDate.now().minusDays(5), LocalDate.now().plusDays(12), false, "First floral trusses blooming profusely. Bee pollinators active.");
 
                 // Alloc 3: Yellow Corn in Fruiting Stage
-                CropAllocation alloc3 = new CropAllocation();
-                alloc3.setField(f3);
-                alloc3.setCrop(maize);
-                alloc3.setAllocatedDate(LocalDate.now().minusDays(65));
-                alloc3.setSowingDate(LocalDate.now().minusDays(60));
-                alloc3.setExpectedHarvestDate(LocalDate.now().plusDays(45));
-                alloc3.setSeason("Monsoon Grain Cycle");
-                alloc3.setStatus(AllocationStatus.ACTIVE);
-                alloc3.setNotes("Pioneer hybrid with high drought recovery index.");
-                alloc3 = allocationRepository.save(alloc3);
-
+                CropAllocation alloc3 = saveAllocation(allocationRepository, f3, maize, LocalDate.now().minusDays(65), LocalDate.now().minusDays(60), LocalDate.now().plusDays(45), "Monsoon Grain Cycle", AllocationStatus.ACTIVE, "Pioneer hybrid with high drought recovery index.");
                 createLifecycleStep(lifecycleRepository, alloc3, CropLifecycleStage.LAND_PREPARATION, LocalDate.now().minusDays(65), LocalDate.now().minusDays(60), true, "Disk harrowing and basal DAP application.");
                 createLifecycleStep(lifecycleRepository, alloc3, CropLifecycleStage.SOWING, LocalDate.now().minusDays(60), LocalDate.now().minusDays(50), true, "Ridge and furrow pneumatic seeding.");
                 createLifecycleStep(lifecycleRepository, alloc3, CropLifecycleStage.GERMINATION, LocalDate.now().minusDays(50), LocalDate.now().minusDays(35), true, "Full stand establishment with minimal damping off.");
@@ -229,124 +151,107 @@ public class DataInitializer {
                 createLifecycleStep(lifecycleRepository, alloc3, CropLifecycleStage.FLOWERING, LocalDate.now().minusDays(15), LocalDate.now().minusDays(4), true, "Synchronized pollen shed and silking completed.");
                 createLifecycleStep(lifecycleRepository, alloc3, CropLifecycleStage.FRUITING, LocalDate.now().minusDays(4), LocalDate.now().plusDays(20), false, "Kernel blister to milk stage. Cob elongation measuring 22cm average.");
 
-                // Alloc 4: Historical Completed Soybean Allocation with Harvest Yield
-                CropAllocation alloc4 = new CropAllocation();
-                alloc4.setField(f5);
-                alloc4.setCrop(soy);
-                alloc4.setAllocatedDate(LocalDate.now().minusDays(120));
-                alloc4.setSowingDate(LocalDate.now().minusDays(115));
-                alloc4.setExpectedHarvestDate(LocalDate.now().minusDays(10));
+                // Alloc 4 & 5: Completed Historical Harvests
+                CropAllocation alloc4 = saveAllocation(allocationRepository, f5, soy, LocalDate.now().minusDays(120), LocalDate.now().minusDays(115), LocalDate.now().minusDays(10), "Pre-Kharif Cycle", AllocationStatus.COMPLETED, "Successfully harvested for organic seed certification.");
                 alloc4.setActualHarvestDate(LocalDate.now().minusDays(8));
-                alloc4.setSeason("Pre-Kharif Cycle");
-                alloc4.setStatus(AllocationStatus.COMPLETED);
-                alloc4.setNotes("Successfully harvested and bagged for organic seed certification.");
-                alloc4 = allocationRepository.save(alloc4);
-
+                allocationRepository.save(alloc4);
                 createLifecycleStep(lifecycleRepository, alloc4, CropLifecycleStage.HARVESTING, LocalDate.now().minusDays(12), LocalDate.now().minusDays(8), true, "Combine harvester operation completed at 13% seed moisture.");
 
-                // Seed Harvest Record
-                HarvestRecord h1 = new HarvestRecord();
-                h1.setCropAllocation(alloc4);
-                h1.setHarvestDate(LocalDate.now().minusDays(8));
-                h1.setQuantityKg(28400.0);
-                h1.setQualityGrade(QualityGrade.GRADE_A);
-                h1.setStorageLocation("Central Silo Bay #3 - Temperature Controlled");
-                h1.setMarketPricePerKg(58.50);
-                h1.setNotes("Clean yellow seed coat, zero pod-shatter loss, verified 41% protein content.");
-                harvestRepository.save(h1);
+                CropAllocation alloc5 = saveAllocation(allocationRepository, f4, rice, LocalDate.now().minusDays(160), LocalDate.now().minusDays(155), LocalDate.now().minusDays(25), "Early Kharif", AllocationStatus.COMPLETED, "Aromatic Pusa 1121 rice harvest.");
+                alloc5.setActualHarvestDate(LocalDate.now().minusDays(22));
+                allocationRepository.save(alloc5);
+                createLifecycleStep(lifecycleRepository, alloc5, CropLifecycleStage.HARVESTING, LocalDate.now().minusDays(25), LocalDate.now().minusDays(22), true, "Paddy harvested and dried to 12% moisture.");
+
+                // Seed Harvest Records
+                saveHarvest(harvestRepository, alloc4, LocalDate.now().minusDays(8), 28400.0, QualityGrade.GRADE_A, "Central Silo Bay #3", 58.50, "Clean yellow seed coat, zero pod-shatter loss, 41% protein.");
+                saveHarvest(harvestRepository, alloc5, LocalDate.now().minusDays(22), 19600.0, QualityGrade.GRADE_A, "Warehouse A - Bay 1", 72.00, "Export-grade extra long Basmati lot.");
 
                 // Seed Irrigation Schedules
-                IrrigationSchedule irr1 = new IrrigationSchedule();
-                irr1.setCropAllocation(alloc1);
-                irr1.setScheduledDate(LocalDate.now().plusDays(1));
-                irr1.setDurationMinutes(180);
-                irr1.setWaterVolumeLitres(45000.0);
-                irr1.setIrrigationMethod("Center Pivot Sprinkler");
-                irr1.setStatus(ScheduleStatus.PENDING);
-                irr1.setNotes("Critical Crown Root Irrigation (CRI stage) - avoid moisture stress.");
-                irrigationRepository.save(irr1);
+                saveIrrigation(irrigationRepository, alloc1, LocalDate.now().plusDays(1), 180, 45000.0, "Center Pivot Sprinkler", ScheduleStatus.PENDING, "Critical Crown Root Irrigation (CRI stage).");
+                saveIrrigation(irrigationRepository, alloc2, LocalDate.now().plusDays(2), 90, 18500.0, "Automated Pulse Drip", ScheduleStatus.PENDING, "Morning pulse with calcium nitrate enrichment.");
+                saveIrrigation(irrigationRepository, alloc3, LocalDate.now().minusDays(2), 120, 32000.0, "Micro-Sprinkler Grid", ScheduleStatus.COMPLETED, "Completed pre-silking moisture boost.");
 
-                IrrigationSchedule irr2 = new IrrigationSchedule();
-                irr2.setCropAllocation(alloc2);
-                irr2.setScheduledDate(LocalDate.now().plusDays(2));
-                irr2.setDurationMinutes(90);
-                irr2.setWaterVolumeLitres(18500.0);
-                irr2.setIrrigationMethod("Automated Pulse Drip");
-                irr2.setStatus(ScheduleStatus.PENDING);
-                irr2.setNotes("Scheduled morning pulse with calcium nitrate enrichment.");
-                irrigationRepository.save(irr2);
+                // Seed Fertilizer Schedules
+                saveFertilizer(fertilizerRepository, alloc1, "Urea (46% N) + Zinc Sulfate", "Nitrogenous", 220.0, "Top Dressing", LocalDate.now().plusDays(2), ScheduleStatus.PENDING, "Apply immediately after CRI irrigation.");
+                saveFertilizer(fertilizerRepository, alloc2, "NPK 19:19:19 + Boron", "Water-Soluble NPK", 75.0, "Venturi Drip Fertigation", LocalDate.now().plusDays(1), ScheduleStatus.PENDING, "Maintain EC at 1.8 mS/cm.");
+                saveFertilizer(fertilizerRepository, alloc3, "Potassium Nitrate (13:0:45)", "Potash", 150.0, "Side Dressing", LocalDate.now().minusDays(3), ScheduleStatus.COMPLETED, "Applied for cob kernel density.");
 
-                // Seed Farm Operations & Activities
-                createActivityWithTask(activityRepository, taskRepository, farm1, f1,
+                // Seed Farm Activities + Tasks
+                FarmActivity act1 = createActivityWithTask(activityRepository, taskRepository, farm1, f1,
                         "Crown Root Pulse Irrigation & Zinc Sulfate Spray",
-                        "Deliver balanced CRI moisture along with 0.5% ZnSO4 foliar spray to prevent interveinal chlorosis.",
+                        "Deliver balanced CRI moisture along with 0.5% ZnSO4 foliar spray.",
                         ActivityType.IRRIGATION, LocalDate.now().plusDays(1), 1, ActivityStatus.IN_PROGRESS,
-                        worker2, "Ensure pivot nozzle pressure holds at 2.4 bar and calibrate flow meter.");
+                        worker2, "Ensure pivot nozzle pressure holds at 2.4 bar.");
 
-                createActivityWithTask(activityRepository, taskRepository, farm1, f2,
+                FarmActivity act2 = createActivityWithTask(activityRepository, taskRepository, farm1, f2,
                         "Bio-Pesticide Spray for Thrips & Whitefly Prevention",
-                        "Apply cold-pressed neem oil (10,000 ppm) + Beauveria bassiana liquid spore suspension in early morning.",
+                        "Apply cold-pressed neem oil (10,000 ppm) + Beauveria bassiana in early morning.",
                         ActivityType.PESTICIDE_APPLICATION, LocalDate.now().plusDays(2), 1, ActivityStatus.PENDING,
-                        worker1, "Wear protective mist respirator and spray lower foliage surfaces thoroughly.");
+                        worker1, "Wear protective mist respirator and spray lower foliage surfaces.");
 
-                createActivityWithTask(activityRepository, taskRepository, farm1, f3,
+                FarmActivity act3 = createActivityWithTask(activityRepository, taskRepository, farm1, f3,
                         "Secondary Fertigation - Potassium Nitrate (13:0:45)",
-                        "Inject soluble potassium through fertigation manifold to boost kernel filling density in maize cobs.",
+                        "Inject soluble potassium through fertigation manifold to boost kernel filling.",
                         ActivityType.FERTILIZATION, LocalDate.now().plusDays(3), 2, ActivityStatus.PENDING,
-                        worker2, "Dissolve 50kg bags completely in mix tank before engaging suction injector.");
+                        worker2, "Dissolve 50kg bags completely in mix tank before injection.");
 
-                createActivityWithTask(activityRepository, taskRepository, farm2, f4,
+                FarmActivity act4 = createActivityWithTask(activityRepository, taskRepository, farm2, f4,
                         "Mango Canopy Pruning & Orchard Basin Weeding",
-                        "Thin out water sprouts and criss-cross branches to maximize sunlight penetration into lower flowering whorls.",
+                        "Thin out water sprouts and criss-cross branches to maximize sunlight.",
                         ActivityType.WEEDING, LocalDate.now().minusDays(1), 2, ActivityStatus.COMPLETED,
-                        worker1, "Sterilize pruning shears with 10% sodium hypochlorite between tree rows.");
+                        worker1, "Sterilize pruning shears with 10% sodium hypochlorite between rows.");
+
+                // Seed Resource Usage (real DB records!)
+                saveResource(resourceUsageRepository, act1, ResourceType.WATER, 45000.0, "Litres", 0.02, "Canal & borewell blended supply");
+                saveResource(resourceUsageRepository, act1, ResourceType.FUEL, 42.0, "Litres", 96.0, "Diesel pump backup runtime");
+                saveResource(resourceUsageRepository, act3, ResourceType.FERTILIZER, 225.0, "kg", 48.0, "Water soluble NPK + Potassium Nitrate");
+                saveResource(resourceUsageRepository, act2, ResourceType.PESTICIDE, 35.0, "Litres", 420.0, "Neem oil + Beauveria organic formulation");
+
+                // Seed Labour Records
+                saveLabour(labourRepository, worker1, act4, LocalDate.now().minusDays(1), 7.5, 220.0, "Completed orchard basin weeding across 20 ha");
+                saveLabour(labourRepository, worker2, act1, LocalDate.now(), 4.0, 260.0, "Pivot nozzle calibration & drip filter cleaning");
 
                 // Seed Equipment
-                Equipment eq1 = new Equipment();
-                eq1.setFarm(farm1);
-                eq1.setEquipmentName("John Deere 5050D 4WD Utility Tractor");
-                eq1.setEquipmentType("Heavy Agricultural Tractor (50 HP)");
-                eq1.setModelNumber("JD-5050D-2023");
-                eq1.setPurchaseDate(LocalDate.of(2023, 2, 10));
-                eq1.setConditionState("EXCELLENT");
-                eq1.setAvailable(true);
-                eq1.setNotes("Equipped with dual-clutch PTO and GPS steering guide.");
-                equipmentRepository.save(eq1);
+                saveEquipment(equipmentRepository, farm1, "John Deere 5050D 4WD Utility Tractor", "Heavy Agricultural Tractor (50 HP)", "JD-5050D-2023", LocalDate.of(2023, 2, 10), "EXCELLENT", true, "Equipped with dual-clutch PTO and GPS guidance.");
+                saveEquipment(equipmentRepository, farm1, "Netafim Automated Fertigation Dosing Unit", "Drip Automation & Venturi Injector", "NMC-Pro Venturi 4-Channel", LocalDate.of(2022, 8, 25), "GOOD", true, "Calibrated for pH and EC closed-loop control.");
+                saveEquipment(equipmentRepository, farm2, "Aspee Tractor-Mounted Mist Sprayer", "Orchard Air-Blast Sprayer (400L)", "ASPEE-AB400", LocalDate.of(2023, 6, 12), "GOOD", true, "Serviced pressure regulator.");
 
-                Equipment eq2 = new Equipment();
-                eq2.setFarm(farm1);
-                eq2.setEquipmentName("Netafim Automated Fertigation Dosing Unit");
-                eq2.setEquipmentType("Drip Automation & Venturi Injector");
-                eq2.setModelNumber("NMC-Pro Venturi 4-Channel");
-                eq2.setPurchaseDate(LocalDate.of(2022, 8, 25));
-                eq2.setConditionState("GOOD");
-                eq2.setAvailable(true);
-                eq2.setNotes("Calibrated for pH and EC electro-conductivity closed-loop control.");
-                equipmentRepository.save(eq2);
-
-                // Seed In-app Notifications
-                Notification n1 = new Notification();
-                n1.setUser(farmer);
-                n1.setTitle("Critical Irrigation Window: CRI Phase");
-                n1.setMessage("Durum Wheat on Parcel Alpha requires 45,000 L pulse irrigation tomorrow morning.");
-                n1.setType(NotificationType.IRRIGATION_DUE);
-                n1.setRead(false);
-                notificationRepository.save(n1);
-
-                Notification n2 = new Notification();
-                n2.setUser(farmer);
-                n2.setTitle("Pest Prevention Scheduled");
-                n2.setMessage("Bio-pesticide spray assignment for Parcel Beta assigned to Suresh Kumar for Friday.");
-                n2.setType(NotificationType.TASK_ASSIGNED);
-                n2.setRead(false);
-                notificationRepository.save(n2);
+                // Seed Notifications
+                saveNotification(notificationRepository, farmer, "Critical Irrigation Window: CRI Phase", "Durum Wheat on Parcel Alpha requires 45,000 L pulse irrigation tomorrow morning.", NotificationType.IRRIGATION_DUE, false);
+                saveNotification(notificationRepository, farmer, "Fertilizer Application Due", "NPK 19:19:19 + Boron scheduled for Cluster Tomato on Parcel Beta tomorrow.", NotificationType.FERTILIZER_DUE, false);
+                saveNotification(notificationRepository, worker1, "New Task Assigned: Bio-Pesticide Spray", "Please spray cold-pressed neem oil in Parcel Beta Tomato Polyhouse.", NotificationType.TASK_ASSIGNED, false);
+                saveNotification(notificationRepository, worker2, "Active Task: Crown Root Pulse Irrigation", "Ensure pivot nozzle pressure holds at 2.4 bar on Parcel Alpha.", NotificationType.TASK_ASSIGNED, false);
             }
         };
     }
 
-    private void createLifecycleStep(CropLifecycleRecordRepository repo, CropAllocation alloc,
-                                     CropLifecycleStage stage, LocalDate start, LocalDate end,
-                                     boolean completed, String obs) {
+    private Field saveField(FieldRepository repo, Farm farm, String name, double area, String soil, String irr, double lat, double lon) {
+        Field f = new Field();
+        f.setFarm(farm);
+        f.setFieldName(name);
+        f.setAreaHectares(area);
+        f.setSoilType(soil);
+        f.setIrrigationType(irr);
+        f.setGpsLatitude(lat);
+        f.setGpsLongitude(lon);
+        f.setActive(true);
+        return repo.save(f);
+    }
+
+    private CropAllocation saveAllocation(CropAllocationRepository repo, Field field, Crop crop, LocalDate allocDate, LocalDate sowDate, LocalDate expHarv, String season, AllocationStatus status, String notes) {
+        CropAllocation a = new CropAllocation();
+        a.setField(field);
+        a.setCrop(crop);
+        a.setAllocatedDate(allocDate);
+        a.setSowingDate(sowDate);
+        a.setExpectedHarvestDate(expHarv);
+        a.setSeason(season);
+        a.setStatus(status);
+        a.setNotes(notes);
+        return repo.save(a);
+    }
+
+    private void createLifecycleStep(CropLifecycleRecordRepository repo, CropAllocation alloc, CropLifecycleStage stage, LocalDate start, LocalDate end, boolean completed, String obs) {
         CropLifecycleRecord r = new CropLifecycleRecord();
         r.setCropAllocation(alloc);
         r.setStage(stage);
@@ -358,10 +263,46 @@ public class DataInitializer {
         repo.save(r);
     }
 
-    private void createActivityWithTask(FarmActivityRepository actRepo, TaskAssignmentRepository taskRepo,
-                                        Farm farm, Field field, String title, String desc,
-                                        ActivityType type, LocalDate date, int priority,
-                                        ActivityStatus status, User worker, String instructions) {
+    private void saveHarvest(HarvestRecordRepository repo, CropAllocation alloc, LocalDate date, double qty, QualityGrade grade, String loc, double price, String notes) {
+        HarvestRecord h = new HarvestRecord();
+        h.setCropAllocation(alloc);
+        h.setHarvestDate(date);
+        h.setQuantityKg(qty);
+        h.setQualityGrade(grade);
+        h.setStorageLocation(loc);
+        h.setMarketPricePerKg(price);
+        h.setNotes(notes);
+        repo.save(h);
+    }
+
+    private void saveIrrigation(IrrigationScheduleRepository repo, CropAllocation alloc, LocalDate date, int mins, double litres, String method, ScheduleStatus status, String notes) {
+        IrrigationSchedule s = new IrrigationSchedule();
+        s.setCropAllocation(alloc);
+        s.setScheduledDate(date);
+        s.setDurationMinutes(mins);
+        s.setWaterVolumeLitres(litres);
+        s.setIrrigationMethod(method);
+        s.setStatus(status);
+        if (status == ScheduleStatus.COMPLETED) s.setCompletedDate(date);
+        s.setNotes(notes);
+        repo.save(s);
+    }
+
+    private void saveFertilizer(FertilizerScheduleRepository repo, CropAllocation alloc, String name, String type, double kg, String method, LocalDate date, ScheduleStatus status, String notes) {
+        FertilizerSchedule f = new FertilizerSchedule();
+        f.setCropAllocation(alloc);
+        f.setFertilizerName(name);
+        f.setFertilizerType(type);
+        f.setQuantityKg(kg);
+        f.setApplicationMethod(method);
+        f.setScheduledDate(date);
+        f.setStatus(status);
+        if (status == ScheduleStatus.COMPLETED) f.setCompletedDate(date);
+        f.setNotes(notes);
+        repo.save(f);
+    }
+
+    private FarmActivity createActivityWithTask(FarmActivityRepository actRepo, TaskAssignmentRepository taskRepo, Farm farm, Field field, String title, String desc, ActivityType type, LocalDate date, int priority, ActivityStatus status, User worker, String instructions) {
         FarmActivity act = new FarmActivity();
         act.setFarm(farm);
         act.setField(field);
@@ -371,9 +312,7 @@ public class DataInitializer {
         act.setScheduledDate(date);
         act.setPriority(priority);
         act.setStatus(status);
-        if (status == ActivityStatus.COMPLETED) {
-            act.setCompletedDate(date);
-        }
+        if (status == ActivityStatus.COMPLETED) act.setCompletedDate(date);
         act = actRepo.save(act);
 
         if (worker != null) {
@@ -389,5 +328,51 @@ public class DataInitializer {
             }
             taskRepo.save(task);
         }
+        return act;
+    }
+
+    private void saveResource(ResourceUsageRepository repo, FarmActivity act, ResourceType type, double qty, String unit, double cost, String notes) {
+        ResourceUsage ru = new ResourceUsage();
+        ru.setActivity(act);
+        ru.setResourceType(type);
+        ru.setQuantity(qty);
+        ru.setUnit(unit);
+        ru.setCostPerUnit(cost);
+        ru.setNotes(notes);
+        repo.save(ru);
+    }
+
+    private void saveLabour(LabourRecordRepository repo, User worker, FarmActivity act, LocalDate date, double hrs, double rate, String notes) {
+        LabourRecord lr = new LabourRecord();
+        lr.setWorker(worker);
+        lr.setActivity(act);
+        lr.setWorkDate(date);
+        lr.setHoursWorked(hrs);
+        lr.setWageRatePerHour(rate);
+        lr.setNotes(notes);
+        repo.save(lr);
+    }
+
+    private void saveEquipment(EquipmentRepository repo, Farm farm, String name, String type, String model, LocalDate purchaseDate, String cond, boolean avail, String notes) {
+        Equipment e = new Equipment();
+        e.setFarm(farm);
+        e.setEquipmentName(name);
+        e.setEquipmentType(type);
+        e.setModelNumber(model);
+        e.setPurchaseDate(purchaseDate);
+        e.setConditionState(cond);
+        e.setAvailable(avail);
+        e.setNotes(notes);
+        repo.save(e);
+    }
+
+    private void saveNotification(NotificationRepository repo, User user, String title, String msg, NotificationType type, boolean read) {
+        Notification n = new Notification();
+        n.setUser(user);
+        n.setTitle(title);
+        n.setMessage(msg);
+        n.setType(type);
+        n.setRead(read);
+        repo.save(n);
     }
 }

@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Tractor, Sprout, Calendar, Droplets, TrendingUp, AlertTriangle, 
-  CheckCircle2, Clock, ShieldCheck, ArrowUpRight, BarChart3, PieChart as PieIcon, 
-  MapPin, RefreshCw, Layers
+  CheckCircle2, Clock, BarChart3, PieChart as PieIcon, 
+  RefreshCw, Layers, Users, ClipboardList
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, 
-  PieChart, Pie, Cell, Legend, AreaChart, Area, CartesianGrid
+  PieChart, Pie, Cell, Legend, CartesianGrid
 } from 'recharts';
 import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
 
 const STAGE_COLORS = {
   LAND_PREPARATION: '#a3e635',
@@ -21,11 +22,13 @@ const STAGE_COLORS = {
   HARVESTING: '#eab308'
 };
 
-const RESOURCE_PALETTE = ['#0284c7', '#16a34a', '#eab308', '#f97316', '#8b5cf6'];
+const RESOURCE_PALETTE = ['#0284c7', '#16a34a', '#eab308', '#f97316', '#8b5cf6', '#64748b'];
 
-export default function Dashboard() {
+export default function Dashboard({ onNavigate }) {
+  const { user } = useAuth();
   const [metrics, setMetrics] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
@@ -34,13 +37,14 @@ export default function Dashboard() {
 
   const fetchMetrics = async () => {
     setIsRefreshing(true);
+    setError('');
     try {
       const res = await api.get('/dashboard/metrics');
       if (res.data.success) {
         setMetrics(res.data.data);
       }
     } catch (err) {
-      console.error('Failed to load dashboard metrics:', err);
+      setError(err.response?.data?.message || 'Failed to load dashboard metrics');
     } finally {
       setLoading(false);
       setIsRefreshing(false);
@@ -49,18 +53,36 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <div className="flex h-96 flex-col items-center justify-center gap-3">
+      <div className="flex h-80 flex-col items-center justify-center gap-3">
         <div className="h-10 w-10 animate-spin rounded-full border-4 border-emerald-600 border-t-transparent"></div>
-        <p className="text-sm font-medium text-slate-500">Retrieving operational farm metrics from database...</p>
+        <p className="text-sm font-medium text-slate-500">Loading real-time database metrics...</p>
       </div>
     );
   }
 
-  const lifecycleData = metrics?.cropLifecycleDistribution 
-    ? Object.entries(metrics.cropLifecycleDistribution).map(([name, value]) => ({ 
-        name: name.replace('_', ' '), 
+  if (error) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center text-sm text-red-700">
+        {error}
+        <button onClick={fetchMetrics} className="ml-4 rounded bg-red-600 px-3 py-1 text-xs font-semibold text-white">
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  const lifecycleData = metrics?.cropLifecycleDistribution
+    ? Object.entries(metrics.cropLifecycleDistribution).map(([name, value]) => ({
+        name: name.replace('_', ' '),
         value,
-        color: STAGE_COLORS[name] || '#16a34a'
+        color: STAGE_COLORS[name] || '#16a34a',
+      }))
+    : [];
+
+  const taskStatusData = metrics?.taskStatusDistribution
+    ? Object.entries(metrics.taskStatusDistribution).map(([name, value]) => ({
+        name: name.replace('_', ' '),
+        value,
       }))
     : [];
 
@@ -68,321 +90,319 @@ export default function Dashboard() {
     ? Object.entries(metrics.resourceConsumption).map(([name, value]) => ({ name, value }))
     : [];
 
-  // Monthly yield trend mock for visual presentation
-  const seasonalYieldTrend = [
-    { month: 'Jun', yieldTons: 14.2, moisture: 13.5 },
-    { month: 'Jul', yieldTons: 18.6, moisture: 14.0 },
-    { month: 'Aug', yieldTons: 21.0, moisture: 13.8 },
-    { month: 'Sep', yieldTons: 25.4, moisture: 13.2 },
-    { month: 'Oct', yieldTons: 32.8, moisture: 12.9 },
-    { month: 'Nov', yieldTons: 28.4, moisture: 13.0 },
-  ];
+  const recentActivities = metrics?.recentActivities || [];
+  const upcomingIrrigations = metrics?.upcomingIrrigationList || [];
+  const recentHarvests = metrics?.recentHarvests || [];
 
   return (
     <div className="space-y-6">
-      {/* Top Banner / Agtech Status */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-900 via-emerald-800 to-slate-900 p-6 text-white shadow-lg">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      {/* Header Banner */}
+      <div className="rounded-2xl bg-gradient-to-r from-emerald-900 via-emerald-800 to-slate-900 p-6 text-white shadow-md">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-300 backdrop-blur-sm border border-emerald-500/30">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-200 border border-emerald-400/30">
                 <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                IoT & Agronomy Monitoring Active
+                Live Database Telemetry
               </span>
-              <span className="text-xs text-slate-300 font-mono">Precision Ag Cloud v2.4</span>
+              <span className="text-xs text-emerald-200/80 font-medium">{user?.role?.replace('_', ' ')} View</span>
             </div>
-            <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
-              Smart Farm Operations & Crop Lifecycle Center
+            <h1 className="mt-2 text-2xl font-bold tracking-tight">
+              Welcome back, {user?.fullName}
             </h1>
-            <p className="mt-1 text-sm text-emerald-100 max-w-2xl leading-relaxed">
-              Consolidated real-time telematics covering vegetative growth indexes, field parcel partitions, drip fertigation schedules, and certified harvest output.
+            <p className="mt-1 text-sm text-emerald-100/90 max-w-2xl">
+              {user?.role === 'ADMIN'
+                ? 'System-wide monitoring across all registered farmers, estates, crop lifecycles, and field operations.'
+                : 'Monitor farm parcels, crop phenological stages, irrigation windows, task assignments, and harvest output.'}
             </p>
           </div>
+          <button
+            onClick={fetchMetrics}
+            disabled={isRefreshing}
+            className="flex items-center gap-2 self-start rounded-xl bg-white/10 px-4 py-2 text-xs font-semibold text-white border border-white/20 hover:bg-white/20 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <span>{isRefreshing ? 'Refreshing...' : 'Refresh Metrics'}</span>
+          </button>
+        </div>
+      </div>
 
+      {/* KPI Cards Grid (All from real DB!) */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
+        <button
+          onClick={() => onNavigate?.('farms')}
+          className="text-left rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-emerald-300 hover:shadow"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Total Farms</span>
+            <div className="rounded-lg bg-emerald-50 p-2 text-emerald-700"><Tractor className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-2 text-2xl font-extrabold text-slate-800">{metrics?.totalFarms ?? 0}</div>
+          <div className="mt-1 text-[11px] text-emerald-700 font-medium">
+            {(metrics?.totalAreaHectares ?? 0).toFixed(1)} ha total area
+          </div>
+        </button>
+
+        <button
+          onClick={() => onNavigate?.('farms')}
+          className="text-left rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-blue-300 hover:shadow"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Total Fields</span>
+            <div className="rounded-lg bg-blue-50 p-2 text-blue-700"><Layers className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-2 text-2xl font-extrabold text-slate-800">{metrics?.totalFields ?? 0}</div>
+          <div className="mt-1 text-[11px] text-slate-500">Registered land parcels</div>
+        </button>
+
+        <button
+          onClick={() => onNavigate?.('crops')}
+          className="text-left rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-emerald-300 hover:shadow"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Active Crops</span>
+            <div className="rounded-lg bg-emerald-50 p-2 text-emerald-700"><Sprout className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-2 text-2xl font-extrabold text-slate-800">{metrics?.activeCrops ?? 0}</div>
+          <div className="mt-1 text-[11px] text-emerald-700 font-medium">Active allocations</div>
+        </button>
+
+        <button
+          onClick={() => onNavigate?.('activities')}
+          className="text-left rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-amber-300 hover:shadow"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Activities & Tasks</span>
+            <div className="rounded-lg bg-amber-50 p-2 text-amber-700"><ClipboardList className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-2 text-2xl font-extrabold text-slate-800">{metrics?.ongoingActivities ?? 0}</div>
+          <div className="mt-1 text-[11px] text-amber-700 font-medium">
+            {metrics?.pendingTasks ?? 0} pending tasks {metrics?.overdueActivities > 0 ? `• ${metrics.overdueActivities} overdue` : ''}
+          </div>
+        </button>
+
+        <button
+          onClick={() => onNavigate?.('schedules')}
+          className="text-left rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-sky-300 hover:shadow"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Irrigation Due</span>
+            <div className="rounded-lg bg-sky-50 p-2 text-sky-700"><Droplets className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-2 text-2xl font-extrabold text-slate-800">{metrics?.upcomingIrrigations ?? 0}</div>
+          <div className="mt-1 text-[11px] text-sky-700 font-medium">Pending schedules</div>
+        </button>
+
+        <button
+          onClick={() => onNavigate?.('harvests')}
+          className="text-left rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-purple-300 hover:shadow"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Total Harvest</span>
+            <div className="rounded-lg bg-purple-50 p-2 text-purple-700"><TrendingUp className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-2 text-2xl font-extrabold text-slate-800">
+            {((metrics?.totalHarvestKg ?? 0) / 1000).toFixed(1)}
+            <span className="ml-1 text-xs font-medium text-slate-500">tons</span>
+          </div>
+          <div className="mt-1 text-[11px] text-purple-700 font-medium">
+            {(metrics?.totalHarvestKg ?? 0).toLocaleString()} kg recorded
+          </div>
+        </button>
+      </div>
+
+      {/* Admin System Health Row */}
+      {user?.role === 'ADMIN' && (
+        <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <button 
-              onClick={fetchMetrics}
-              disabled={isRefreshing}
-              className="flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-xs font-semibold text-white backdrop-blur-sm border border-white/20 shadow-sm transition hover:bg-white/20 active:scale-95 disabled:opacity-50"
-            >
-              <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-              <span>{isRefreshing ? 'Syncing...' : 'Sync Telemetry'}</span>
+            <div className="rounded-xl bg-blue-600 p-2.5 text-white"><Users className="h-5 w-5" /></div>
+            <div>
+              <h3 className="text-sm font-bold text-slate-800">System User Directory</h3>
+              <p className="text-xs text-slate-600">
+                Total Registered Users: <strong>{metrics?.totalUsers ?? 0}</strong> • Active Accounts: <strong>{metrics?.activeUsers ?? 0}</strong>
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => onNavigate?.('admin-users')}
+            className="rounded-lg bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800"
+          >
+            Manage System Users
+          </button>
+        </div>
+      )}
+
+      {/* Charts Row */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Crop Lifecycle Distribution */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-5">
+          <div className="border-b border-slate-100 pb-3">
+            <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+              <BarChart3 className="h-4 w-4 text-emerald-700" />
+              Crop Lifecycle Stage Distribution
+            </h2>
+            <p className="text-xs text-slate-400">Active crop allocations per growth stage</p>
+          </div>
+          <div className="mt-4 h-64">
+            {lifecycleData.length === 0 ? (
+              <div className="flex h-full items-center justify-center text-xs text-slate-400">No active crop allocations found.</div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={lifecycleData}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                  <XAxis dataKey="name" stroke="#64748b" fontSize={10} tickLine={false} />
+                  <YAxis allowDecimals={false} stroke="#64748b" fontSize={11} tickLine={false} />
+                  <Tooltip />
+                  <Bar dataKey="value" name="Allocations" radius={[6, 6, 0, 0]}>
+                    {lifecycleData.map((entry, idx) => (
+                      <Cell key={idx} fill={entry.color} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </div>
+
+        {/* Task Status Distribution */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-3">
+          <div className="border-b border-slate-100 pb-3">
+            <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-amber-600" />
+              Task Status Breakdown
+            </h2>
+            <p className="text-xs text-slate-400">Worker task assignments</p>
+          </div>
+          <div className="mt-4 h-64">
+            {taskStatusData.every((d) => d.value === 0) ? (
+              <div className="flex h-full items-center justify-center text-xs text-slate-400">No task assignments yet.</div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={taskStatusData} layout="vertical">
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
+                  <XAxis type="number" allowDecimals={false} fontSize={11} />
+                  <YAxis type="category" dataKey="name" fontSize={10} width={85} />
+                  <Tooltip />
+                  <Bar dataKey="value" name="Tasks" fill="#d97706" radius={[0, 6, 6, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </div>
+
+        {/* Resource Consumption */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-4">
+          <div className="border-b border-slate-100 pb-3">
+            <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+              <PieIcon className="h-4 w-4 text-sky-600" />
+              Resource Usage Summary
+            </h2>
+            <p className="text-xs text-slate-400">Aggregated from logged activity resources</p>
+          </div>
+          <div className="mt-4 h-64">
+            {resourceData.length === 0 ? (
+              <div className="flex h-full items-center justify-center text-xs text-slate-400">No resource usage logged yet.</div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={resourceData} cx="50%" cy="45%" innerRadius={50} outerRadius={75} paddingAngle={4} dataKey="value">
+                    {resourceData.map((entry, idx) => (
+                      <Cell key={idx} fill={RESOURCE_PALETTE[idx % RESOURCE_PALETTE.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                  <Legend verticalAlign="bottom" height={36} iconType="circle" />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Data Lists: Recent Activities + Upcoming Irrigations + Recent Harvests */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* Recent Farm Activities */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 className="text-sm font-bold text-slate-800">Recent Farm Activities</h3>
+            <button onClick={() => onNavigate?.('activities')} className="text-xs font-semibold text-emerald-700 hover:underline">
+              View All
             </button>
           </div>
-        </div>
-
-        {/* Decorative Grid Pattern */}
-        <div className="absolute -right-10 -bottom-10 h-64 w-64 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none"></div>
-      </div>
-
-      {/* 5 Primary Operational KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {/* Total Managed Farms */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold tracking-wider uppercase text-slate-400">Total Farms</span>
-            <div className="rounded-xl bg-emerald-50 p-2.5 text-emerald-700">
-              <Tractor className="h-5 w-5" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-baseline justify-between">
-            <div className="text-3xl font-extrabold text-slate-800">{metrics?.totalFarms || 0}</div>
-            <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-              103.5 ha Managed
-            </span>
-          </div>
-          <div className="mt-2 text-[11px] text-slate-400 flex items-center gap-1">
-            <MapPin className="h-3 w-3 text-slate-400" />
-            <span>Nashik & Sindhudurg Belts</span>
-          </div>
-        </div>
-
-        {/* Field Parcels */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold tracking-wider uppercase text-slate-400">Field Parcels</span>
-            <div className="rounded-xl bg-blue-50 p-2.5 text-blue-700">
-              <Layers className="h-5 w-5" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-baseline justify-between">
-            <div className="text-3xl font-extrabold text-slate-800">{metrics?.totalFields || 0}</div>
-            <span className="text-[11px] font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">
-              100% Soil Mapped
-            </span>
-          </div>
-          <div className="mt-2 text-[11px] text-slate-400">
-            Alluvial Loam, Black Cotton, Clay
-          </div>
-        </div>
-
-        {/* Active In-Ground Crops */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold tracking-wider uppercase text-slate-400">Active Crops</span>
-            <div className="rounded-xl bg-emerald-50 p-2.5 text-emerald-700">
-              <Sprout className="h-5 w-5" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-baseline justify-between">
-            <div className="text-3xl font-extrabold text-slate-800">{metrics?.activeCrops || 0}</div>
-            <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-              8 Stages Tracked
-            </span>
-          </div>
-          <div className="mt-2 text-[11px] text-slate-400">
-            Wheat, Tomato, Maize, Mango
-          </div>
-        </div>
-
-        {/* Field Operations Scheduled */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold tracking-wider uppercase text-slate-400">Operations</span>
-            <div className="rounded-xl bg-amber-50 p-2.5 text-amber-700">
-              <Calendar className="h-5 w-5" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-baseline justify-between">
-            <div className="text-3xl font-extrabold text-slate-800">{metrics?.ongoingActivities || 0}</div>
-            <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
-              Active / Scheduled
-            </span>
-          </div>
-          <div className="mt-2 text-[11px] text-slate-400">
-            Fertigation, Spraying & Weeding
-          </div>
-        </div>
-
-        {/* Total Certified Yield Output */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold tracking-wider uppercase text-slate-400">Certified Harvest</span>
-            <div className="rounded-xl bg-purple-50 p-2.5 text-purple-700">
-              <TrendingUp className="h-5 w-5" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-baseline justify-between">
-            <div className="text-3xl font-extrabold text-slate-800">
-              {(metrics?.totalHarvestKg ? (metrics.totalHarvestKg / 1000).toFixed(1) : '28.4')}
-              <span className="text-sm font-medium text-slate-400 ml-1">tons</span>
-            </div>
-            <span className="text-[11px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">
-              Grade A 100%
-            </span>
-          </div>
-          <div className="mt-2 text-[11px] text-slate-400">
-            Clean seed certified output
-          </div>
-        </div>
-      </div>
-
-      {/* Main Charts Section */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Crop Lifecycle Distribution: 7 cols */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm lg:col-span-7">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-            <div>
-              <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-                <BarChart3 className="h-4 w-4 text-emerald-600" />
-                <span>Crop Developmental Lifecycle Stages</span>
-              </h2>
-              <p className="text-xs text-slate-400">Live allocation status across the 8 standard agronomical phenological windows</p>
-            </div>
-            <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-              Phenology Barometer
-            </span>
-          </div>
-
-          <div className="mt-4 h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={lifecycleData.length ? lifecycleData : [{ name: 'VEGETATIVE', value: 1 }, { name: 'FLOWERING', value: 1 }, { name: 'FRUITING', value: 1 }]}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} />
-                <YAxis allowDecimals={false} stroke="#94a3b8" fontSize={11} tickLine={false} />
-                <Tooltip 
-                  cursor={{ fill: 'rgba(241, 245, 249, 0.6)' }}
-                  contentStyle={{ backgroundColor: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                />
-                <Bar dataKey="value" radius={[6, 6, 0, 0]}>
-                  {lifecycleData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color || '#2e7d32'} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-4 text-[11px] text-slate-500 border-t border-slate-50 pt-3">
-            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-lime-400"></span> Prep/Sow</span>
-            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-emerald-500"></span> Vegetative Growth</span>
-            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-green-700"></span> Flowering & Pollination</span>
-            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-emerald-900"></span> Fruiting & Cob Fill</span>
-          </div>
-        </div>
-
-        {/* Input Resource Consumption: 5 cols */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm lg:col-span-5">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-            <div>
-              <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-                <PieIcon className="h-4 w-4 text-emerald-600" />
-                <span>Resource Allocation Distribution</span>
-              </h2>
-              <p className="text-xs text-slate-400">Proportional farm inputs utilized in current seasonal cycle</p>
-            </div>
-          </div>
-
-          <div className="mt-4 h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={resourceData.length ? resourceData : [{ name: 'Water (kL)', value: 45 }, { name: 'Fertilizer (kg)', value: 35 }, { name: 'Pesticide (L)', value: 12 }, { name: 'Diesel (L)', value: 8 }]}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={68}
-                  outerRadius={95}
-                  paddingAngle={4}
-                  dataKey="value"
-                >
-                  {resourceData.map((entry, index) => (
-                    <Cell key={`res-cell-${index}`} fill={RESOURCE_PALETTE[index % RESOURCE_PALETTE.length]} />
-                  ))}
-                </Pie>
-                <Tooltip 
-                  contentStyle={{ backgroundColor: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                />
-                <Legend verticalAlign="bottom" height={36} iconType="circle" />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-
-      {/* Production History & Real-Time Operational Feed */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Seasonal Yield Trajectory */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm lg:col-span-7">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-            <div>
-              <h3 className="text-base font-bold text-slate-800">Seasonal Biomass & Yield Trend</h3>
-              <p className="text-xs text-slate-400">Monthly cumulative production output across grain, pulse, and horticultural tracts</p>
-            </div>
-            <span className="text-xs font-semibold text-slate-500">Target: 35.0 T</span>
-          </div>
-
-          <div className="mt-4 h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={seasonalYieldTrend}>
-                <defs>
-                  <linearGradient id="yieldColor" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.4}/>
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0.0}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="month" stroke="#94a3b8" fontSize={11} tickLine={false} />
-                <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} unit=" T" />
-                <Tooltip 
-                  contentStyle={{ backgroundColor: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0' }}
-                />
-                <Area type="monotone" dataKey="yieldTons" stroke="#059669" strokeWidth={2.5} fillOpacity={1} fill="url(#yieldColor)" name="Yield (Tons)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* Live Operational Directives */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm lg:col-span-5">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-            <div>
-              <h3 className="text-base font-bold text-slate-800">Critical Field Tasks</h3>
-              <p className="text-xs text-slate-400">Prioritized field operator instructions</p>
-            </div>
-            <span className="flex items-center gap-1 text-xs font-semibold text-emerald-700">
-              <ShieldCheck className="h-4 w-4" /> Good Standing
-            </span>
-          </div>
-
-          <div className="mt-4 space-y-3">
-            <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3.5">
-              <div className="flex items-start justify-between">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded">
-                    Irrigation Window
-                  </span>
-                  <h4 className="mt-1 text-xs font-bold text-slate-800">Crown Root Irrigation on Durum Wheat</h4>
-                  <p className="mt-0.5 text-[11px] text-slate-600">Linear move pivot pressure holding at 2.4 bar. 45,000 L allocation.</p>
+          <div className="mt-3 space-y-2.5">
+            {recentActivities.length === 0 ? (
+              <p className="text-xs text-slate-400 py-4 text-center">No farm activities recorded.</p>
+            ) : (
+              recentActivities.map((act) => (
+                <div key={act.id} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-semibold text-slate-800">{act.title}</p>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      act.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-800'
+                      : act.status === 'OVERDUE' ? 'bg-red-100 text-red-700'
+                      : 'bg-amber-100 text-amber-800'
+                    }`}>{act.status}</span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    {act.farmName} {act.fieldName ? `• ${act.fieldName}` : ''} • {act.scheduledDate}
+                  </p>
                 </div>
-                <Clock className="h-4 w-4 text-emerald-600 mt-0.5" />
-              </div>
-            </div>
+              ))
+            )}
+          </div>
+        </div>
 
-            <div className="rounded-xl border border-amber-100 bg-amber-50/50 p-3.5">
-              <div className="flex items-start justify-between">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded">
-                    Plant Protection
-                  </span>
-                  <h4 className="mt-1 text-xs font-bold text-slate-800">Cold-Pressed Neem + Beauveria Spray</h4>
-                  <p className="mt-0.5 text-[11px] text-slate-600">Assigned to Suresh Kumar for Tomato Polyhouse Parcel Beta.</p>
+        {/* Upcoming Irrigation Schedules */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 className="text-sm font-bold text-slate-800">Upcoming Irrigations</h3>
+            <button onClick={() => onNavigate?.('schedules')} className="text-xs font-semibold text-emerald-700 hover:underline">
+              Manage
+            </button>
+          </div>
+          <div className="mt-3 space-y-2.5">
+            {upcomingIrrigations.length === 0 ? (
+              <p className="text-xs text-slate-400 py-4 text-center">No pending irrigation schedules.</p>
+            ) : (
+              upcomingIrrigations.map((irr) => (
+                <div key={irr.id} className="rounded-xl border border-sky-100 bg-sky-50/50 p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-800">{irr.cropName} — {irr.fieldName}</span>
+                    <span className="text-[11px] font-semibold text-sky-700">{irr.scheduledDate}</span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-600">
+                    {irr.waterVolumeLitres?.toLocaleString()} L • {irr.durationMinutes} mins • {irr.irrigationMethod}
+                  </p>
                 </div>
-                <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5" />
-              </div>
-            </div>
+              ))
+            )}
+          </div>
+        </div>
 
-            <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-3.5">
-              <div className="flex items-start justify-between">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-800 bg-blue-100 px-2 py-0.5 rounded">
-                    Quality Inspection
-                  </span>
-                  <h4 className="mt-1 text-xs font-bold text-slate-800">Maize Kernel Blister Stage Survey</h4>
-                  <p className="mt-0.5 text-[11px] text-slate-600">Average cob length reaching 22cm in Parcel Gamma.</p>
+        {/* Recent Harvest Records */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 className="text-sm font-bold text-slate-800">Recent Harvest Output</h3>
+            <button onClick={() => onNavigate?.('harvests')} className="text-xs font-semibold text-emerald-700 hover:underline">
+              Reports
+            </button>
+          </div>
+          <div className="mt-3 space-y-2.5">
+            {recentHarvests.length === 0 ? (
+              <p className="text-xs text-slate-400 py-4 text-center">No harvests recorded yet.</p>
+            ) : (
+              recentHarvests.map((hr) => (
+                <div key={hr.id} className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-800">{hr.cropName} ({hr.qualityGrade})</span>
+                    <span className="text-xs font-bold text-emerald-700">{hr.quantityKg?.toLocaleString()} kg</span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    {hr.farmName} • {hr.harvestDate} • {hr.storageLocation}
+                  </p>
                 </div>
-                <CheckCircle2 className="h-4 w-4 text-blue-600 mt-0.5" />
-              </div>
-            </div>
+              ))
+            )}
           </div>
         </div>
       </div>

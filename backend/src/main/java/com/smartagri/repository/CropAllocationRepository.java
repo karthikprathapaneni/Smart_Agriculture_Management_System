@@ -7,5 +7,7 @@ import java.util.List;
 
 public interface CropAllocationRepository extends JpaRepository<CropAllocation, Long> {
     List<CropAllocation> findByFieldId(Long fieldId);
+    List<CropAllocation> findByFieldFarmOwnerId(Long ownerId);
     List<CropAllocation> findByStatus(AllocationStatus status);
+    boolean existsByFieldIdAndStatus(Long fieldId, AllocationStatus status);
 }

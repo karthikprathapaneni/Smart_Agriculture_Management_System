@@ -6,4 +6,6 @@ import java.util.List;
 
 public interface FertilizerScheduleRepository extends JpaRepository<FertilizerSchedule, Long> {
     List<FertilizerSchedule> findByCropAllocationId(Long allocationId);
+    List<FertilizerSchedule> findByCropAllocationFieldFarmOwnerIdOrderByScheduledDateAsc(Long ownerId);
+    List<FertilizerSchedule> findAllByOrderByScheduledDateAsc();
 }

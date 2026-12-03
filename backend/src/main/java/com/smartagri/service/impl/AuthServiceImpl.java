@@ -4,6 +4,7 @@ import com.smartagri.dto.request.LoginRequest;
 import com.smartagri.dto.request.RegisterRequest;
 import com.smartagri.dto.response.AuthResponse;
 import com.smartagri.entity.User;
+import com.smartagri.enums.UserRole;
 import com.smartagri.repository.UserRepository;
 import com.smartagri.security.JwtTokenProvider;
 import com.smartagri.service.AuthService;
@@ -33,6 +34,9 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public AuthResponse register(RegisterRequest request) {
+        if (request.getRole() == UserRole.ADMIN) {
+            throw new IllegalArgumentException("Public registration is only permitted for FARMER or FARM_WORKER roles.");
+        }
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new IllegalArgumentException("Email already in use: " + request.getEmail());
         }
